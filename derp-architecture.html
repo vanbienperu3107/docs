@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kiến trúc DERP — Headscale tailnet · vpn6 chuyển sang derper qua sslh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ===== Theme shadcn-admin (OKLCH) — light mặc định ===== */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.129 0.042 264.695);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.129 0.042 264.695);
+    --primary: oklch(0.208 0.042 265.755);
+    --primary-foreground: oklch(0.984 0.003 247.858);
+    --muted: oklch(0.968 0.007 247.896);
+    --muted-foreground: oklch(0.554 0.046 257.417);
+    --accent: oklch(0.968 0.007 247.896);
+    --border: oklch(0.929 0.013 255.508);
+    --ring: oklch(0.704 0.04 256.788);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.646 0.222 41.116);
+    --chart-2: oklch(0.6 0.118 184.704);
+    --chart-3: oklch(0.398 0.07 227.392);
+    --chart-4: oklch(0.828 0.189 84.429);
+    --chart-5: oklch(0.769 0.188 70.08);
+    --radius: 0.625rem;
+
+    /* semantic — map vào token shadcn, không bịa palette ngoài */
+    --ok: var(--chart-2);                 /* xanh teal: derper chạy / online */
+    --bad: var(--destructive);            /* đỏ: 426 / hỏng */
+    --warn: oklch(0.769 0.188 70.08);     /* cam: relay lai / cảnh báo */
+    --brand: oklch(0.488 0.243 264.376);  /* indigo: vpn6 / derper nổi bật */
+    --link: var(--brand);
+    --ok-soft:    color-mix(in oklch, var(--ok)    14%, var(--card));
+    --bad-soft:   color-mix(in oklch, var(--bad)   13%, var(--card));
+    --warn-soft:  color-mix(in oklch, var(--warn)  16%, var(--card));
+    --brand-soft: color-mix(in oklch, var(--brand) 13%, var(--card));
+    --code-bg:    color-mix(in oklch, var(--muted) 80%, var(--background));
+    --sidebar-w: 280px;
+  }
+  /* ===== Dark theo prefers-color-scheme (mặc định = system, giống app) ===== */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: oklch(0.129 0.042 264.695);
+      --foreground: oklch(0.984 0.003 247.858);
+      --card: oklch(0.14 0.04 259.21);
+      --card-foreground: oklch(0.984 0.003 247.858);
+      --primary: oklch(0.929 0.013 255.508);
+      --primary-foreground: oklch(0.208 0.042 265.755);
+      --muted: oklch(0.279 0.041 260.031);
+      --muted-foreground: oklch(0.704 0.04 256.788);
+      --accent: oklch(0.279 0.041 260.031);
+      --border: oklch(1 0 0 / 12%);
+      --ring: oklch(0.551 0.027 264.364);
+      --destructive: oklch(0.704 0.191 22.216);
+      --chart-2: oklch(0.696 0.17 162.48);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Inter", system-ui, "Segoe UI", -apple-system, Roboto, Arial, sans-serif;
+    background: var(--background);
+    color: var(--foreground);
+    line-height: 1.65;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== Layout ===== */
+  .wrap { display: flex; min-height: 100vh; }
+  nav.sidebar {
+    width: var(--sidebar-w);
+    flex: 0 0 var(--sidebar-w);
+    position: sticky; top: 0; align-self: flex-start;
+    height: 100vh; overflow-y: auto;
+    background: color-mix(in oklch, var(--muted) 55%, var(--background));
+    border-right: 1px solid var(--border);
+    padding: 26px 18px;
+  }
+  nav.sidebar .brand {
+    font-family: "Manrope", system-ui, sans-serif;
+    font-weight: 800; font-size: 15px; margin: 0 0 4px; color: var(--foreground);
+  }
+  nav.sidebar .brand small { display:block; font-weight:600; font-size:11.5px; color: var(--muted-foreground); margin-top:3px; }
+  nav.sidebar h2 {
+    font-size: 11.5px; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--muted-foreground); margin: 22px 0 10px;
+  }
+  nav.sidebar a {
+    display: block; padding: 6px 11px; margin: 2px 0; border-radius: 8px;
+    color: var(--muted-foreground); text-decoration: none; font-size: 14px;
+    transition: background .15s, color .15s;
+  }
+  nav.sidebar a:hover { background: var(--brand-soft); color: var(--brand); }
+  nav.sidebar a.sub { padding-left: 24px; font-size: 13px; }
+
+  main { flex: 1 1 auto; max-width: 1000px; margin: 0 auto; padding: 42px 52px 90px; min-width: 0; }
+
+  /* ===== Typography ===== */
+  h1 { font-family:"Manrope",sans-serif; font-size: 31px; line-height: 1.22; margin: 0 0 10px; letter-spacing:-.01em; }
+  h2 { font-family:"Manrope",sans-serif; font-size: 23px; margin: 50px 0 14px; padding-bottom: 9px; border-bottom: 1px solid var(--border); scroll-margin-top: 20px; }
+  h3 { font-size: 18px; margin: 28px 0 10px; scroll-margin-top: 20px; }
+  p { margin: 12px 0; }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  ul, ol { margin: 12px 0; padding-left: 26px; }
+  li { margin: 5px 0; }
+  strong { color: var(--foreground); }
+
+  .lead {
+    background: var(--brand-soft); border-left: 4px solid var(--brand);
+    padding: 13px 18px; border-radius: var(--radius); color: var(--card-foreground); font-size: 15px;
+  }
+
+  /* ===== Pills / badges ===== */
+  .pill { display:inline-block; padding:2px 11px; border-radius:999px; font-size:12px; font-weight:600; line-height:1.5; border:1px solid transparent; }
+  .pill.ok    { background:var(--ok-soft);    color:var(--ok);    border-color:color-mix(in oklch,var(--ok) 35%,transparent); }
+  .pill.bad   { background:var(--bad-soft);   color:var(--bad);   border-color:color-mix(in oklch,var(--bad) 35%,transparent); }
+  .pill.warn  { background:var(--warn-soft);  color:var(--warn);  border-color:color-mix(in oklch,var(--warn) 38%,transparent); }
+  .pill.brand { background:var(--brand-soft); color:var(--brand); border-color:color-mix(in oklch,var(--brand) 38%,transparent); }
+  .pill.muted { background:var(--muted); color:var(--muted-foreground); border-color:var(--border); }
+
+  /* ===== Tables ===== */
+  table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--border); padding: 9px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--muted); font-weight: 700; color: var(--foreground); }
+  tbody tr:nth-child(even) { background: color-mix(in oklch, var(--muted) 45%, var(--background)); }
+  td code, th code, p code, li code { background: var(--code-bg); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; font-size: 12.5px; font-family: ui-monospace,"Cascadia Code",Consolas,monospace; }
+
+  /* ===== Callouts ===== */
+  .callout { border-radius: var(--radius); padding: 14px 18px; margin: 18px 0; font-size: 14.5px; border: 1px solid var(--border); }
+  .callout.note { background: var(--brand-soft); border-color: color-mix(in oklch,var(--brand) 35%,var(--border)); }
+  .callout.warn { background: var(--bad-soft);  border-color: color-mix(in oklch,var(--bad) 35%,var(--border)); }
+  .callout.ok   { background: var(--ok-soft);   border-color: color-mix(in oklch,var(--ok) 35%,var(--border)); }
+  .callout.tip  { background: var(--warn-soft); border-color: color-mix(in oklch,var(--warn) 38%,var(--border)); }
+
+  /* ===== Steps ===== */
+  ol.steps { counter-reset: step; list-style: none; padding-left: 0; }
+  ol.steps > li { position: relative; padding: 4px 0 16px 46px; margin: 0; }
+  ol.steps > li::before {
+    counter-increment: step; content: counter(step);
+    position: absolute; left: 0; top: 0;
+    width: 30px; height: 30px; border-radius: 50%;
+    background: var(--brand); color: #fff; font-weight: 700; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  ol.steps.danger > li::before { background: var(--bad); }
+
+  /* ===== Code blocks ===== */
+  figure.code { margin: 16px 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--code-bg); }
+  figure.code figcaption {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 14px; background: var(--muted); border-bottom: 1px solid var(--border);
+    font-size: 12.5px; color: var(--muted-foreground); font-family: ui-monospace,Consolas,monospace;
+  }
+  figure.code .copy { border: 1px solid var(--border); background: var(--card); color: var(--muted-foreground); border-radius: 6px; padding: 3px 10px; font-size: 12px; cursor: pointer; user-select: none; transition: .15s; }
+  figure.code .copy:hover { background: var(--brand-soft); color: var(--brand); }
+  pre { margin: 0; padding: 14px 16px; overflow-x: auto; font-family: ui-monospace,"Cascadia Code",Consolas,"Courier New",monospace; font-size: 13px; line-height: 1.55; color: var(--foreground); tab-size: 2; }
+  .tok-kw  { color: var(--brand); font-weight: 600; }
+  .tok-str { color: var(--ok); }
+  .tok-com { color: var(--muted-foreground); font-style: italic; }
+  .tok-num { color: var(--warn); }
+  .tok-err { color: var(--bad); font-weight: 700; }
+  .tok-ok  { color: var(--ok); font-weight: 700; }
+
+  /* ===== Diagram figures ===== */
+  figure.diagram { margin: 22px 0; }
+  figure.diagram .svgwrap { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); padding: 10px; overflow-x: auto; }
+  figure.diagram svg { width: 100%; height: auto; min-width: 640px; display: block; }
+  figure.diagram figcaption { margin-top: 9px; font-size: 13.5px; color: var(--muted-foreground); }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; margin:10px 2px 0; font-size:12.5px; color:var(--muted-foreground); }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .legend i { width:12px; height:12px; border-radius:3px; display:inline-block; }
+
+  /* SVG shared classes (kế thừa CSS var của trang) */
+  svg .box   { fill: var(--card); stroke: var(--border); stroke-width: 1.5; }
+  svg .box-muted { fill: var(--muted); stroke: var(--muted-foreground); stroke-width: 1.5; }
+  svg .box-ok   { fill: var(--ok-soft);    stroke: var(--ok);    stroke-width: 1.8; }
+  svg .box-warn { fill: var(--warn-soft);  stroke: var(--warn);  stroke-width: 1.8; }
+  svg .box-brand{ fill: var(--brand-soft); stroke: var(--brand); stroke-width: 2.6; }
+  svg .t   { fill: var(--foreground); font-family: "Inter",sans-serif; }
+  svg .tm  { fill: var(--muted-foreground); font-family: "Inter",sans-serif; }
+  svg .tb  { fill: var(--brand); font-family: "Inter",sans-serif; font-weight:700; }
+  svg .ln  { stroke: var(--border); stroke-width: 1.6; fill: none; }
+  svg .ln-d{ stroke: var(--muted-foreground); stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; }
+  svg .mono{ font-family: ui-monospace,Consolas,monospace; }
+
+  /* ===== Footer ===== */
+  footer.pageinfo { margin-top: 60px; padding: 18px 20px; border-top: 1px solid var(--border); background: color-mix(in oklch,var(--muted) 50%,var(--background)); border-radius: var(--radius); font-size: 13.5px; color: var(--muted-foreground); }
+  footer.pageinfo .status { display:inline-block; background: var(--ok-soft); color: var(--ok); border:1px solid color-mix(in oklch,var(--ok) 40%,transparent); border-radius:999px; padding:2px 12px; font-weight:700; font-size:12.5px; }
+
+  @media (max-width: 900px) {
+    nav.sidebar { position: static; width: 100%; flex-basis: auto; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    .wrap { flex-direction: column; }
+    main { padding: 26px 18px 60px; }
+    h1 { font-size: 25px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===================== SIDEBAR ===================== -->
+  <nav class="sidebar">
+    <p class="brand">DERP Architecture<small>Headscale tailnet · hangocthanh.io.vn</small></p>
+    <h2>Mục lục</h2>
+    <a href="#summary">Tóm tắt</a>
+    <a href="#topo">1. Toàn cảnh DERP (5 region)</a>
+    <a href="#compare">2. Relay lai vs derper</a>
+    <a href="#arch">3. Kiến trúc vpn6 qua sslh</a>
+    <a href="#ports">4. Bảng cổng (ports)</a>
+    <a href="#cutover">5. Cutover (triển khai)</a>
+    <a href="#rollback">6. Rollback</a>
+    <a href="#verify">7. Kiểm chứng</a>
+  </nav>
+
+  <!-- ===================== MAIN ===================== -->
+  <main>
+    <h1>Kiến trúc DERP — Headscale tailnet</h1>
+    <p class="lead">Toàn cảnh mạng DERP self-host (5 region) và kế hoạch chuyển <strong>vpn6</strong> từ <em>custom relay (tcp/udp)</em> — vốn không hoạt động như DERP thật (handshake trả <code>426</code>) — sang <strong>derper chuẩn dùng chung cổng 443 qua sslh</strong>. Nhánh <code>vpn6-derper-sslh</code> · <span class="pill ok">CI xanh</span> <span class="pill warn">chưa deploy prod</span> · 2026-06-20.</p>
+
+    <!-- ============ SUMMARY ============ -->
+    <h2 id="summary">Tóm tắt</h2>
+    <ul>
+      <li><strong>vpn3, vpn4</strong> = derper chuẩn (tailscale derper) — chạy tốt, handshake <span class="tok-ok">101 Switching Protocols</span>, có STUN.</li>
+      <li><strong>vpn6</strong> hiện là <em>custom relay</em> sau Caddy → khi client bắt tay <code>Upgrade: DERP</code> nhận về <span class="tok-err">426 Upgrade Required</span> (Caddy nuốt upgrade tùy biến) ⇒ <strong>không client nào dùng được region 1003</strong>.</li>
+      <li><strong>Giải pháp:</strong> vpn6 chạy <strong>derper chuẩn</strong> nghe nội bộ <code>127.0.0.1:8444</code>; <strong>sslh</strong> (đã có sẵn trên box, đang nghe 443) thêm rule định tuyến theo <strong>SNI</strong>: <code>vpn6.hangocthanh.io.vn</code> → derper, còn lại → Caddy. Cert Let's Encrypt qua <strong>TLS-ALPN-01</strong>, STUN <code>3478/udp</code> mở thẳng.</li>
+      <li><strong>Không mix code</strong> (derper chuẩn, không phải relay lai) và <strong>không xóa</strong> code relay cũ (vẫn còn trên <code>main</code>).</li>
+    </ul>
+    <div class="callout ok"><strong>Vì sao dùng chung port được:</strong> sslh đọc <em>SNI</em> trong gói ClientHello (không giải mã TLS) rồi forward <strong>raw TLS</strong> tới đúng backend. Nhờ vậy derper tự terminate TLS + tự xin cert, còn <code>claude.hangocthanh.io.vn</code> của memory-stack vẫn về Caddy như cũ — cả hai cùng nằm trên cổng 443.</div>
+
+    <!-- ============ 1. TOPOLOGY ============ -->
+    <h2 id="topo">1. Toàn cảnh DERP (5 region)</h2>
+    <p>Headscale trên <strong>vpn2</strong> là control plane + DERP nhúng (region 999). Bốn region ngoài (1000–1003) khai trong <code>config/derp.yaml</code>. Client tự đo độ trễ (netcheck/STUN) và chọn region gần nhất; nếu 1 region chết, tự chuyển con khác.</p>
+
+    <figure class="diagram">
+      <div class="svgwrap">
+      <svg viewBox="0 0 940 400" role="img" aria-label="Sơ đồ toàn cảnh DERP 5 region">
+        <defs>
+          <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+            <path d="M0,0 L7,3 L0,6 Z" fill="var(--muted-foreground)"/>
+          </marker>
+        </defs>
+
+        <!-- vpn2 control -->
+        <rect class="box-muted" x="320" y="16" width="300" height="66" rx="11"/>
+        <text class="t"  x="470" y="42" text-anchor="middle" font-size="15" font-weight="700">vpn2 — Control plane</text>
+        <text class="tm" x="470" y="63" text-anchor="middle" font-size="12">region 999 «myderp» · DERP nhúng + collector</text>
+
+        <!-- bus xuống regions -->
+        <path class="ln" d="M470,82 L470,118 M115,118 L825,118" marker-start=""/>
+        <path class="ln" d="M115,118 L115,150 M352,118 L352,150 M588,118 L588,150 M825,118 L825,150"/>
+        <text class="tm" x="630" y="111" font-size="11">DERP map · config/derp.yaml</text>
+
+        <!-- region cards -->
+        <rect class="box-ok"   x="18"  y="150" width="195" height="92" rx="11"/>
+        <text class="t"  x="115" y="178" text-anchor="middle" font-size="14" font-weight="700">vpn3 · 1000</text>
+        <text class="tm" x="115" y="199" text-anchor="middle" font-size="12">derper chuẩn ✓</text>
+        <text class="tm mono" x="115" y="222" text-anchor="middle" font-size="11">64.176.23.196</text>
+
+        <rect class="box-ok"   x="254" y="150" width="195" height="92" rx="11"/>
+        <text class="t"  x="352" y="178" text-anchor="middle" font-size="14" font-weight="700">vpn4 · 1001</text>
+        <text class="tm" x="352" y="199" text-anchor="middle" font-size="12">derper chuẩn ✓</text>
+        <text class="tm mono" x="352" y="222" text-anchor="middle" font-size="11">149.104.66.174</text>
+
+        <rect class="box-warn" x="491" y="150" width="195" height="92" rx="11"/>
+        <text class="t"  x="588" y="178" text-anchor="middle" font-size="14" font-weight="700">vpn5 · 1002</text>
+        <text class="tm" x="588" y="199" text-anchor="middle" font-size="12">relay lai ⚠ (Pangolin)</text>
+        <text class="tm mono" x="588" y="222" text-anchor="middle" font-size="11">204.199.161.89</text>
+
+        <rect class="box-brand" x="728" y="150" width="195" height="92" rx="11"/>
+        <text class="tb" x="825" y="178" text-anchor="middle" font-size="14">vpn6 · 1003 ★</text>
+        <text class="tm" x="825" y="199" text-anchor="middle" font-size="12">relay → derper (sslh)</text>
+        <text class="tm mono" x="825" y="222" text-anchor="middle" font-size="11">45.119.87.220</text>
+
+        <!-- bus dưới tới clients -->
+        <path class="ln-d" d="M115,242 L115,288 M352,242 L352,288 M588,242 L588,288 M825,242 L825,288 M115,288 L825,288 M470,288 L470,320"/>
+        <text class="tm" x="560" y="281" font-size="11">client đo &amp; chọn region gần nhất (netcheck/STUN)</text>
+
+        <!-- clients -->
+        <rect class="box" x="330" y="320" width="280" height="58" rx="11"/>
+        <text class="t"  x="470" y="346" text-anchor="middle" font-size="14" font-weight="700">Client tailnet</text>
+        <text class="tm" x="470" y="366" text-anchor="middle" font-size="12">ITOPS, votam, … (WireGuard + DERP fallback)</text>
+      </svg>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--ok)"></i> derper chuẩn (chạy)</span>
+        <span><i style="background:var(--warn)"></i> relay lai (chưa chạy như DERP)</span>
+        <span><i style="background:var(--brand)"></i> vpn6 — đang chuyển sang derper</span>
+        <span><i style="background:var(--muted-foreground)"></i> control plane</span>
+      </div>
+      <figcaption>Toàn cảnh 5 region. vpn2 phát DERP map xuống client; client tự chọn relay gần nhất. vpn6 (★) là trọng tâm tài liệu này.</figcaption>
+    </figure>
+
+    <table>
+      <thead><tr><th>Region</th><th>Node</th><th>Vai trò</th><th>Trạng thái</th></tr></thead>
+      <tbody>
+        <tr><td>999 «myderp»</td><td>vpn2</td><td>Control plane + DERP nhúng + collector</td><td><span class="pill muted">control</span></td></tr>
+        <tr><td>1000 vpn3-vn</td><td>vpn3</td><td>derper chuẩn (derper :443)</td><td><span class="pill ok">OK</span></td></tr>
+        <tr><td>1001 vpn4-vn</td><td>vpn4</td><td>derper chuẩn (derper :443)</td><td><span class="pill ok">OK</span></td></tr>
+        <tr><td>1002 vpn5-us</td><td>vpn5</td><td>relay lai — server bận Pangolin/Traefik chiếm 80/443</td><td><span class="pill warn">chưa chạy DERP</span></td></tr>
+        <tr><td>1003 vpn6-vn</td><td>vpn6</td><td>relay lai (co-host memory-stack) → <strong>kế hoạch: derper qua sslh</strong></td><td><span class="pill brand">đang chuyển</span></td></tr>
+      </tbody>
+    </table>
+
+    <!-- ============ 2. COMPARE ============ -->
+    <h2 id="compare">2. Relay lai (cũ) vs derper chuẩn (mới)</h2>
+    <p>Phép thử quyết định: gửi cùng một cú bắt tay <code>Upgrade: DERP</code> lên vpn4 (derper chuẩn) và vpn6 (relay sau Caddy).</p>
+
+    <div class="callout warn"><strong>Bằng chứng:</strong> vpn4 → <span class="tok-ok">HTTP/1.1 101 Switching Protocols</span> + <code>Derp-Public-Key</code> (bắt tay thành công). vpn6 → <span class="tok-err">HTTP/1.1 426 Upgrade Required</span>, body <code>"DERP upgrade required"</code>, <code>Server: Caddy</code> ⇒ relay <strong>không nhận được</strong> header upgrade (Caddy nuốt), client không mở được kết nối DERP.</div>
+
+    <table>
+      <thead><tr><th>Tiêu chí</th><th>relay-vpn6 (custom, cũ)</th><th>derper chuẩn (mới)</th></tr></thead>
+      <tbody>
+        <tr><td>Handshake <code>Upgrade: DERP</code></td><td><span class="pill bad">426 ✗</span></td><td><span class="pill ok">101 ✓</span></td></tr>
+        <tr><td>STUN (đo latency/NAT)</td><td>không có</td><td>có (<code>3478/udp</code>)</td></tr>
+        <tr><td>Cert TLS</td><td>qua Caddy (proxy)</td><td>tự xin LE — TLS-ALPN-01</td></tr>
+        <tr><td>Định tuyến relay</td><td>chỉ client local / peer có UDP endpoint</td><td>DERP đầy đủ (mọi cặp client)</td></tr>
+        <tr><td><code>tailscale netcheck</code></td><td>trống (không đo được)</td><td>đo được latency</td></tr>
+        <tr><td>Số client thực dùng</td><td>0</td><td>có</td></tr>
+        <tr><td>Code</td><td>Go tự viết, mix tcp/udp</td><td>derper chuẩn của tailscale</td></tr>
+      </tbody>
+    </table>
+    <div class="callout note"><strong>Không xóa code cũ:</strong> stack relay (<code>relay-vpn5/</code>, <code>relay-vpn6/</code>) vẫn giữ nguyên trên nhánh <code>main</code> để tham chiếu / rollback. Derper mới nằm ở thư mục riêng <code>derp-vpn6/</code> trên nhánh <code>vpn6-derper-sslh</code>.</div>
+
+    <!-- ============ 3. ARCH ============ -->
+    <h2 id="arch">3. Kiến trúc vpn6 qua sslh</h2>
+    <p>vpn6 là box <strong>memory-stack</strong> (phục vụ <code>claude.hangocthanh.io.vn</code>). Cổng 443 do <strong>sslh</strong> giữ. Ý tưởng: sslh định tuyến <em>theo SNI</em> để derper và Caddy dùng chung 443.</p>
+
+    <figure class="diagram">
+      <div class="svgwrap">
+      <svg viewBox="0 0 940 430" role="img" aria-label="Sơ đồ định tuyến sslh trên vpn6">
+        <defs>
+          <marker id="arr2" markerWidth="10" markerHeight="10" refX="7.5" refY="3" orient="auto">
+            <path d="M0,0 L7.5,3 L0,6 Z" fill="var(--muted-foreground)"/>
+          </marker>
+          <marker id="arrb" markerWidth="10" markerHeight="10" refX="7.5" refY="3" orient="auto">
+            <path d="M0,0 L7.5,3 L0,6 Z" fill="var(--brand)"/>
+          </marker>
+        </defs>
+
+        <!-- client -->
+        <rect class="box" x="16" y="150" width="170" height="64" rx="11"/>
+        <text class="t"  x="101" y="178" text-anchor="middle" font-size="13" font-weight="700">Client DERP / ACME</text>
+        <text class="tm" x="101" y="197" text-anchor="middle" font-size="11">TLS (SNI) tới :443</text>
+
+        <!-- sslh -->
+        <rect class="box-muted" x="300" y="120" width="190" height="120" rx="11"/>
+        <text class="t"  x="395" y="158" text-anchor="middle" font-size="15" font-weight="700">sslh</text>
+        <text class="tm mono" x="395" y="180" text-anchor="middle" font-size="12">:443 public</text>
+        <text class="tm" x="395" y="206" text-anchor="middle" font-size="11.5">định tuyến theo</text>
+        <text class="tm" x="395" y="223" text-anchor="middle" font-size="11.5" font-weight="700">SNI</text>
+
+        <path class="ln" d="M186,182 L300,182" marker-end="url(#arr2)"/>
+
+        <!-- derper (highlight) -->
+        <rect class="box-brand" x="640" y="40" width="284" height="120" rx="12"/>
+        <text class="tb" x="660" y="68" font-size="14">derper · 127.0.0.1:8444</text>
+        <text class="t"  x="660" y="92"  font-size="12">• DERP handshake 101 ✓</text>
+        <text class="t"  x="660" y="112" font-size="12">• cert LE qua TLS-ALPN-01</text>
+        <text class="t"  x="660" y="132" font-size="12">• STUN :3478/udp (mở thẳng)</text>
+        <path class="ln" d="M490,150 C560,120 580,100 640,92" stroke="var(--brand)" stroke-width="2.2" marker-end="url(#arrb)"/>
+        <text class="tb" x="500" y="116" font-size="11">SNI = vpn6.hangocthanh.io.vn</text>
+
+        <!-- caddy -->
+        <rect class="box" x="640" y="232" width="284" height="74" rx="11"/>
+        <text class="t"  x="660" y="262" font-size="13" font-weight="700">memory-caddy · 127.0.0.1:8443</text>
+        <text class="tm" x="660" y="284" font-size="11.5">claude.hangocthanh.io.vn … (như cũ)</text>
+        <path class="ln" d="M490,210 C560,250 580,262 640,266" marker-end="url(#arr2)"/>
+        <text class="tm" x="505" y="250" font-size="11">SNI khác</text>
+
+        <!-- port 80 -->
+        <rect class="box" x="16" y="300" width="250" height="58" rx="11"/>
+        <text class="t"  x="141" y="326" text-anchor="middle" font-size="12.5" font-weight="700">:80 public → Caddy</text>
+        <text class="tm" x="141" y="345" text-anchor="middle" font-size="11">ACME / redirect — không đụng</text>
+
+        <!-- STUN bypass -->
+        <path class="ln-d" d="M186,330 C420,360 470,360 660,148" marker-end="url(#arr2)"/>
+        <text class="tm" x="300" y="378" font-size="11">STUN UDP :3478 — không qua sslh, vào thẳng derper</text>
+      </svg>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--brand)"></i> derper vpn6 (mới)</span>
+        <span><i style="background:var(--muted)"></i> sslh / Caddy hiện có</span>
+        <span><i style="border:1px dashed var(--muted-foreground);background:transparent"></i> UDP (STUN, không qua sslh)</span>
+      </div>
+      <figcaption>sslh đọc SNI rồi forward raw TLS: <code>vpn6…</code> → derper :8444 (tự terminate TLS, tự xin cert); SNI khác → Caddy :8443. STUN đi UDP thẳng vào derper.</figcaption>
+    </figure>
+
+    <h3>Rule sslh cần thêm (template — chỉnh theo bản sslh thật trên box)</h3>
+    <p>sslh hiện chạy dạng CLI đơn giản (<code>--ssh 127.0.0.1:22 --tls 127.0.0.1:8443</code>) → đẩy <strong>toàn bộ</strong> TLS về Caddy, <strong>chưa</strong> phân biệt SNI. Cần nâng lên dạng config có <code>sni_hostnames</code>:</p>
+    <figure class="code">
+      <figcaption><span>/etc/sslh/sslh.cfg — định tuyến theo SNI</span><button class="copy" onclick="copyCode(this)">copy</button></figcaption>
+<pre><code><span class="tok-fn">listen</span>: ( { <span class="tok-fn">host</span>: <span class="tok-str">"0.0.0.0"</span>; <span class="tok-fn">port</span>: <span class="tok-str">"443"</span>; } );
+<span class="tok-fn">protocols</span>:
+(
+    { <span class="tok-fn">name</span>: <span class="tok-str">"ssh"</span>;  <span class="tok-fn">host</span>: <span class="tok-str">"127.0.0.1"</span>; <span class="tok-fn">port</span>: <span class="tok-str">"22"</span>; },
+
+    <span class="tok-com"># THEM: vpn6 SNI -> derper. PHAI dat truoc rule tls catch-all duoi.</span>
+    { <span class="tok-fn">name</span>: <span class="tok-str">"tls"</span>; <span class="tok-fn">host</span>: <span class="tok-str">"127.0.0.1"</span>; <span class="tok-fn">port</span>: <span class="tok-str">"8444"</span>; <span class="tok-fn">sni_hostnames</span>: [ <span class="tok-str">"vpn6.hangocthanh.io.vn"</span> ]; },
+
+    <span class="tok-com"># giu nhu cu: moi TLS khac -> Caddy 8443</span>
+    { <span class="tok-fn">name</span>: <span class="tok-str">"tls"</span>; <span class="tok-fn">host</span>: <span class="tok-str">"127.0.0.1"</span>; <span class="tok-fn">port</span>: <span class="tok-str">"8443"</span>; }
+);</code></pre>
+    </figure>
+    <div class="callout tip"><strong>Lưu ý:</strong> cần bản sslh hỗ trợ <code>sni_hostnames</code> (sslh-select / sslh-ev ≥ v1.21). Nếu bản trên box không có, <code>apt install</code> bản mới — xác nhận khi recon trên máy.</div>
+
+    <!-- ============ 4. PORTS ============ -->
+    <h2 id="ports">4. Bảng cổng (ports)</h2>
+    <table>
+      <thead><tr><th>Cổng</th><th>Ai giữ</th><th>Phạm vi</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td><code>80/tcp</code></td><td>memory-caddy</td><td>public</td><td>ACME HTTP-01 + redirect — <strong>không đụng</strong></td></tr>
+        <tr><td><code>443/tcp</code></td><td>sslh</td><td>public</td><td>multiplex theo SNI (SSH/TLS)</td></tr>
+        <tr><td><code>8443/tcp</code></td><td>memory-caddy (HTTPS)</td><td>127.0.0.1</td><td>nhận TLS từ sslh (claude.hangocthanh.io.vn …)</td></tr>
+        <tr><td><code>8444/tcp</code></td><td><strong>derper (mới)</strong></td><td>127.0.0.1</td><td>sslh route SNI <code>vpn6…</code> vào đây</td></tr>
+        <tr><td><code>3478/udp</code></td><td>derper STUN</td><td>public</td><td>mở <code>ufw allow 3478/udp</code></td></tr>
+        <tr><td><code>41641/udp</code></td><td>relay cũ</td><td>public</td><td>của relay lai — bỏ sau khi cutover</td></tr>
+      </tbody>
+    </table>
+    <div class="callout note"><strong>Vì sao 8444 (không phải 8443):</strong> 8443 đã là cổng HTTPS nội bộ của Caddy (nơi sslh đang đẩy toàn bộ TLS về). derper phải dùng cổng khác → <code>8444</code>, tránh đụng.</div>
+
+    <!-- ============ 5. CUTOVER ============ -->
+    <h2 id="cutover">5. Cutover (triển khai trên box vpn6)</h2>
+    <p>Thay đổi mạng trên <strong>box prod memory-stack</strong> → làm cẩn thận, backup trước, có rollback. CI đã xanh trước khi chạm box.</p>
+    <ol class="steps">
+      <li><strong>Recon + backup:</strong> đọc cấu hình sslh thật (<code>systemctl cat sslh</code> / <code>/etc/default/sslh</code>), xác nhận bản sslh hỗ trợ SNI, cổng <code>8444</code> trống, <code>8443</code> đúng là Caddy. Backup mọi file đụng tới.</li>
+      <li><strong>Up derper</strong> (chưa đụng sslh) + mở STUN:
+        <figure class="code"><figcaption><span>trên vpn6</span><button class="copy" onclick="copyCode(this)">copy</button></figcaption><pre><code>cd $DEPLOY_PATH/derp-vpn6 &amp;&amp; docker compose up -d --build
+sudo ufw allow 3478/udp
+ss -tln | grep 8444   <span class="tok-com"># derper LISTEN noi bo (chua co cert la binh thuong)</span></code></pre></figure>
+      </li>
+      <li><strong>Nâng sslh sang config SNI</strong> (xem mục 3) → test cú pháp → <code>systemctl restart sslh</code>.</li>
+      <li><strong>Chờ cert + verify handshake</strong> (derper xin LE qua TLS-ALPN-01, ~10–60s):
+        <figure class="code"><figcaption><span>kỳ vọng 101, không còn 426</span><button class="copy" onclick="copyCode(this)">copy</button></figcaption><pre><code>curl -sk -i -H <span class="tok-str">"Upgrade: DERP"</span> -H <span class="tok-str">"Connection: Upgrade"</span> \
+  https://vpn6.hangocthanh.io.vn/derp | head
+<span class="tok-ok"># HTTP/1.1 101 Switching Protocols + Derp-Public-Key</span></code></pre></figure>
+      </li>
+      <li><strong>Kiểm memory-stack không vỡ:</strong> <code>curl -I https://claude.hangocthanh.io.vn</code> vẫn 200/302.</li>
+      <li><strong>Headscale:</strong> region 1003 giữ <code>derpport: 443</code>, <code>stunport: 3478</code> → reload headscale để client nhận DERP map mới.</li>
+      <li><strong>Xác minh thật:</strong> từ 1 node tailnet chạy <code>tailscale netcheck</code> thấy region 1003 có latency; dashboard <code>/derp</code> thấy <code>vpn6-vn</code> online + đo được.</li>
+    </ol>
+
+    <!-- ============ 6. ROLLBACK ============ -->
+    <h2 id="rollback">6. Rollback (nếu hỏng)</h2>
+    <ol class="steps danger">
+      <li>Khôi phục file config sslh từ backup → <code>systemctl restart sslh</code> (memory-stack về như cũ ngay).</li>
+      <li><code>cd derp-vpn6 &amp;&amp; docker compose down</code>.</li>
+      <li>(Tùy chọn) bật lại relay-vpn6 cũ — stack relay vẫn còn trên <code>main</code>, không bị xóa.</li>
+    </ol>
+    <div class="callout warn"><strong>Điểm rủi ro chính:</strong> bước đổi sslh (3) tác động cổng 443 của box prod. Vì sslh chỉ forward raw (không terminate TLS), rollback = trả lại config cũ + restart sslh là khôi phục tức thì, không mất cert của Caddy.</div>
+
+    <!-- ============ 7. VERIFY ============ -->
+    <h2 id="verify">7. Kiểm chứng (sau cutover)</h2>
+    <ul>
+      <li><code>curl … /derp</code> trả <span class="tok-ok">101</span> (không còn <span class="tok-err">426</span>).</li>
+      <li><code>https://claude.hangocthanh.io.vn</code> vẫn sống (memory-stack nguyên vẹn).</li>
+      <li><code>tailscale netcheck</code> từ client thấy region 1003 có latency &gt; 0.</li>
+      <li>Dashboard <code>/derp</code>: card <code>vpn6-vn</code> online, ping-reporter báo số liệu.</li>
+      <li>STUN: cổng <code>3478/udp</code> phản hồi binding request.</li>
+    </ul>
+
+    <!-- ============ FOOTER ============ -->
+    <footer class="pageinfo">
+      <p><span class="status">✓ CI XANH · CHƯA DEPLOY PROD</span></p>
+      <p><strong>derp-architecture</strong> · nhánh <code>vpn6-derper-sslh</code> · cập nhật <strong>2026-06-20</strong> · dự án <em>deployHeadscale</em> (self-host Headscale/Tailscale).</p>
+      <p>Trang tĩnh để xem (không phải dashboard live). Màu theo theme <strong>shadcn-admin</strong> (OKLCH, sáng/tối theo hệ điều hành). Số liệu/port lấy từ thực trạng box vpn6: 8443 = Caddy, derper = 8444, sslh hiện dạng CLI cần nâng lên cấu hình SNI.</p>
+    </footer>
+  </main>
+</div>
+
+<script>
+  function copyCode(btn) {
+    var fig = btn.closest('figure.code');
+    var code = fig.querySelector('pre').innerText;
+    navigator.clipboard.writeText(code).then(function () {
+      var old = btn.textContent;
+      btn.textContent = '✓ copied';
+      setTimeout(function () { btn.textContent = old; }, 1500);
+    }).catch(function () { btn.textContent = '✗ failed'; });
+  }
+</script>
+</body>
+</html>

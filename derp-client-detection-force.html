@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DERP Client Detection &amp; Force-Routing — hangocthanh.io.vn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ===== Theme shadcn-admin (OKLCH) ===== */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.129 0.042 264.695);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.129 0.042 264.695);
+    --primary: oklch(0.208 0.042 265.755);
+    --primary-foreground: oklch(0.984 0.003 247.858);
+    --muted: oklch(0.968 0.007 247.896);
+    --muted-foreground: oklch(0.554 0.046 257.417);
+    --accent: oklch(0.968 0.007 247.896);
+    --border: oklch(0.929 0.013 255.508);
+    --ring: oklch(0.704 0.04 256.788);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.646 0.222 41.116);
+    --chart-2: oklch(0.6 0.118 184.704);
+    --chart-3: oklch(0.398 0.07 227.392);
+    --chart-4: oklch(0.828 0.189 84.429);
+    --chart-5: oklch(0.769 0.188 70.08);
+    --radius: 0.625rem;
+    --ok: var(--chart-2);
+    --bad: var(--destructive);
+    --warn: oklch(0.769 0.188 70.08);
+    --brand: oklch(0.488 0.243 264.376);
+    --link: var(--brand);
+    --ok-soft:    color-mix(in oklch, var(--ok)    14%, var(--card));
+    --bad-soft:   color-mix(in oklch, var(--bad)   13%, var(--card));
+    --warn-soft:  color-mix(in oklch, var(--warn)  16%, var(--card));
+    --brand-soft: color-mix(in oklch, var(--brand) 13%, var(--card));
+    --code-bg:    color-mix(in oklch, var(--muted) 80%, var(--background));
+    --sidebar-w: 272px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: oklch(0.129 0.042 264.695);
+      --foreground: oklch(0.984 0.003 247.858);
+      --card: oklch(0.14 0.04 259.21);
+      --card-foreground: oklch(0.984 0.003 247.858);
+      --primary: oklch(0.929 0.013 255.508);
+      --primary-foreground: oklch(0.208 0.042 265.755);
+      --muted: oklch(0.279 0.041 260.031);
+      --muted-foreground: oklch(0.704 0.04 256.788);
+      --accent: oklch(0.279 0.041 260.031);
+      --border: oklch(1 0 0 / 12%);
+      --ring: oklch(0.551 0.027 264.364);
+      --destructive: oklch(0.704 0.191 22.216);
+      --chart-2: oklch(0.696 0.17 162.48);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Inter", system-ui, "Segoe UI", -apple-system, Roboto, Arial, sans-serif;
+    background: var(--background); color: var(--foreground);
+    line-height: 1.65; font-size: 16px; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { display: flex; min-height: 100vh; }
+  nav.sidebar {
+    width: var(--sidebar-w); flex: 0 0 var(--sidebar-w);
+    position: sticky; top: 0; align-self: flex-start;
+    height: 100vh; overflow-y: auto;
+    background: color-mix(in oklch, var(--muted) 55%, var(--background));
+    border-right: 1px solid var(--border); padding: 26px 18px;
+  }
+  nav.sidebar .brand { font-family:"Manrope",sans-serif; font-weight:800; font-size:15px; margin:0 0 4px; color:var(--foreground); }
+  nav.sidebar .brand small { display:block; font-weight:600; font-size:11.5px; color:var(--muted-foreground); margin-top:3px; }
+  nav.sidebar h2 { font-size:11.5px; text-transform:uppercase; letter-spacing:.09em; color:var(--muted-foreground); margin:22px 0 10px; }
+  nav.sidebar a { display:block; padding:6px 11px; margin:2px 0; border-radius:8px; color:var(--muted-foreground); text-decoration:none; font-size:14px; transition:background .15s,color .15s; }
+  nav.sidebar a:hover { background:var(--brand-soft); color:var(--brand); }
+  nav.sidebar a.sub { padding-left:24px; font-size:13px; }
+  main { flex:1 1 auto; max-width:1020px; margin:0 auto; padding:42px 52px 90px; min-width:0; }
+  h1 { font-family:"Manrope",sans-serif; font-size:31px; line-height:1.22; margin:0 0 10px; letter-spacing:-.01em; }
+  h2 { font-family:"Manrope",sans-serif; font-size:23px; margin:50px 0 14px; padding-bottom:9px; border-bottom:1px solid var(--border); scroll-margin-top:20px; }
+  h3 { font-size:18px; margin:28px 0 10px; scroll-margin-top:20px; }
+  h4 { font-size:15px; margin:20px 0 8px; color:var(--foreground); }
+  p { margin:12px 0; }
+  a { color:var(--link); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  ul,ol { margin:12px 0; padding-left:26px; }
+  li { margin:5px 0; }
+  strong { color:var(--foreground); }
+  .lead { background:var(--brand-soft); border-left:4px solid var(--brand); padding:13px 18px; border-radius:var(--radius); color:var(--card-foreground); font-size:15px; }
+  .pill { display:inline-block; padding:2px 11px; border-radius:999px; font-size:12px; font-weight:600; line-height:1.5; border:1px solid transparent; }
+  .pill.ok    { background:var(--ok-soft);    color:var(--ok);    border-color:color-mix(in oklch,var(--ok) 35%,transparent); }
+  .pill.bad   { background:var(--bad-soft);   color:var(--bad);   border-color:color-mix(in oklch,var(--bad) 35%,transparent); }
+  .pill.warn  { background:var(--warn-soft);  color:var(--warn);  border-color:color-mix(in oklch,var(--warn) 38%,transparent); }
+  .pill.brand { background:var(--brand-soft); color:var(--brand); border-color:color-mix(in oklch,var(--brand) 38%,transparent); }
+  .pill.muted { background:var(--muted); color:var(--muted-foreground); border-color:var(--border); }
+  table { width:100%; border-collapse:collapse; margin:18px 0; font-size:14px; }
+  th,td { border:1px solid var(--border); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:var(--muted); font-weight:700; color:var(--foreground); }
+  tbody tr:nth-child(even) { background:color-mix(in oklch,var(--muted) 45%,var(--background)); }
+  td code,th code,p code,li code { background:var(--code-bg); border:1px solid var(--border); border-radius:5px; padding:1px 5px; font-size:12.5px; font-family:ui-monospace,"Cascadia Code",Consolas,monospace; }
+  .callout { border-radius:var(--radius); padding:14px 18px; margin:18px 0; font-size:14.5px; border:1px solid var(--border); }
+  .callout.note { background:var(--brand-soft); border-color:color-mix(in oklch,var(--brand) 35%,var(--border)); }
+  .callout.warn { background:var(--bad-soft);  border-color:color-mix(in oklch,var(--bad) 35%,var(--border)); }
+  .callout.ok   { background:var(--ok-soft);   border-color:color-mix(in oklch,var(--ok) 35%,var(--border)); }
+  .callout.tip  { background:var(--warn-soft); border-color:color-mix(in oklch,var(--warn) 38%,var(--border)); }
+  figure.code { margin:16px 0; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; background:var(--code-bg); }
+  figure.code figcaption { display:flex; align-items:center; justify-content:space-between; padding:7px 14px; background:var(--muted); border-bottom:1px solid var(--border); font-size:12.5px; color:var(--muted-foreground); font-family:ui-monospace,Consolas,monospace; }
+  figure.code .copy { border:1px solid var(--border); background:var(--card); color:var(--muted-foreground); border-radius:6px; padding:3px 10px; font-size:12px; cursor:pointer; user-select:none; transition:.15s; }
+  figure.code .copy:hover { background:var(--brand-soft); color:var(--brand); }
+  pre { margin:0; padding:14px 16px; overflow-x:auto; font-family:ui-monospace,"Cascadia Code",Consolas,"Courier New",monospace; font-size:13px; line-height:1.55; color:var(--foreground); tab-size:2; }
+  .tok-kw  { color:var(--brand); font-weight:600; }
+  .tok-str { color:var(--ok); }
+  .tok-com { color:var(--muted-foreground); font-style:italic; }
+  .tok-num { color:var(--warn); }
+  .tok-err { color:var(--bad); font-weight:700; }
+  .tok-ok  { color:var(--ok); font-weight:700; }
+  figure.diagram { margin:22px 0; }
+  figure.diagram .svgwrap { border:1px solid var(--border); border-radius:var(--radius); background:var(--card); padding:10px; overflow-x:auto; }
+  figure.diagram svg { width:100%; height:auto; min-width:600px; display:block; }
+  figure.diagram figcaption { margin-top:9px; font-size:13.5px; color:var(--muted-foreground); }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; margin:10px 2px 0; font-size:12.5px; color:var(--muted-foreground); }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .legend i { width:12px; height:12px; border-radius:3px; display:inline-block; }
+  svg .box      { fill:var(--card); stroke:var(--border); stroke-width:1.5; }
+  svg .box-muted{ fill:var(--muted); stroke:var(--muted-foreground); stroke-width:1.5; }
+  svg .box-ok   { fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.8; }
+  svg .box-warn { fill:var(--warn-soft); stroke:var(--warn); stroke-width:1.8; }
+  svg .box-brand{ fill:var(--brand-soft); stroke:var(--brand); stroke-width:2.2; }
+  svg .box-bad  { fill:var(--bad-soft); stroke:var(--bad); stroke-width:1.8; }
+  svg .t  { fill:var(--foreground); font-family:"Inter",sans-serif; }
+  svg .tm { fill:var(--muted-foreground); font-family:"Inter",sans-serif; }
+  svg .tb { fill:var(--brand); font-family:"Inter",sans-serif; font-weight:700; }
+  svg .tok{ fill:var(--ok); font-family:"Inter",sans-serif; font-weight:700; }
+  svg .ln { stroke:var(--border); stroke-width:1.6; fill:none; }
+  svg .lnb{ stroke:var(--brand); stroke-width:1.8; fill:none; }
+  svg .ln-d{ stroke:var(--muted-foreground); stroke-width:1.4; stroke-dasharray:5 4; fill:none; }
+  svg .mono{ font-family:ui-monospace,Consolas,monospace; }
+  .approach-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin:18px 0; }
+  .approach-card { border:1px solid var(--border); border-radius:var(--radius); padding:18px; background:var(--card); }
+  .approach-card h4 { margin:0 0 10px; font-size:15px; }
+  .approach-card .tag { font-size:11.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; margin-bottom:8px; display:block; }
+  footer.pageinfo { margin-top:60px; padding:18px 20px; border-top:1px solid var(--border); background:color-mix(in oklch,var(--muted) 50%,var(--background)); border-radius:var(--radius); font-size:13.5px; color:var(--muted-foreground); }
+  footer.pageinfo .status { display:inline-block; background:var(--ok-soft); color:var(--ok); border:1px solid color-mix(in oklch,var(--ok) 40%,transparent); border-radius:999px; padding:2px 12px; font-weight:700; font-size:12.5px; }
+  @media (max-width:900px) {
+    nav.sidebar { position:static; width:100%; flex-basis:auto; height:auto; border-right:none; border-bottom:1px solid var(--border); }
+    .wrap { flex-direction:column; }
+    main { padding:26px 18px 60px; }
+    h1 { font-size:25px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ===================== SIDEBAR ===================== -->
+<nav class="sidebar">
+  <p class="brand">DERP Detection &amp; Force-Routing<small>hangocthanh.io.vn · 2026-06-20</small></p>
+  <h2>Cơ chế detect</h2>
+  <a href="#derpmap">1.1 DERPMap từ control plane</a>
+  <a href="#https-probe">1.2 HTTPS Probe</a>
+  <a href="#stun-probe">1.3 STUN Probe</a>
+  <a href="#algo">1.4 Home DERP Algorithm</a>
+  <a href="#runtime">1.5 Runtime relay detection</a>
+  <h2>Giới hạn hiện tại</h2>
+  <a href="#current-arch">2.1 Flow hiện tại</a>
+  <a href="#limits">2.2 Tại sao cần force?</a>
+  <h2>Giải pháp force routing</h2>
+  <a href="#compare">3.1 So sánh approaches</a>
+  <a href="#approach-a">3.2 Approach A — Priority</a>
+  <a href="#approach-c">3.3 Approach C — Firewall</a>
+  <a href="#approach-b">3.4 Approach B — Headscale patch</a>
+  <h2>Khuyến nghị &amp; ops</h2>
+  <a href="#recommendation">4. Lộ trình khuyến nghị</a>
+  <a href="#monitoring">5. Monitoring</a>
+  <a href="#migration">6. Server migration</a>
+</nav>
+
+<!-- ===================== MAIN ===================== -->
+<main>
+  <h1>DERP: Client Detection &amp; Force-Routing</h1>
+  <p class="lead">
+    Tài liệu kỹ thuật về <strong>cơ chế client phát hiện và chọn DERP node</strong> (DERPMap, HTTPS probe, STUN probe,
+    home selection algorithm), và <strong>ba giải pháp ép client đi qua DERP cụ thể</strong> từ dashboard web —
+    không reload, không restart headscale.
+    <br><br>
+    Liên quan: <a href="derp-management.md">derp-management.md</a> · <a href="derp-architecture.html">derp-architecture.html</a>
+    · <span class="pill brand">v1.0</span> <span class="pill muted">2026-06-20</span>
+  </p>
+
+  <!-- ===== SECTION 1: DETECT ===== -->
+  <h2 id="derpmap">1.1 DERPMap — Nguồn sự thật từ control plane</h2>
+  <p>
+    Khi client kết nối headscale lần đầu (và mỗi lần refresh <code>MapResponse</code>), headscale đẩy xuống
+    một <strong>DERPMap JSON</strong> — đây là danh sách duy nhất client biết về các node relay.
+    Client <em>không tự discover</em> bằng broadcast hay mDNS.
+  </p>
+
+  <figure class="code">
+    <figcaption>Ví dụ DERPMap gửi từ headscale → client<button class="copy" onclick="copyCode(this)">Copy</button></figcaption>
+    <pre>{
+  <span class="tok-str">"Regions"</span>: {
+    <span class="tok-str">"900"</span>: {
+      <span class="tok-str">"RegionID"</span>: <span class="tok-num">900</span>,  <span class="tok-com">// vpn3</span>
+      <span class="tok-str">"RegionCode"</span>: <span class="tok-str">"vpn3"</span>,
+      <span class="tok-str">"Nodes"</span>: [{
+        <span class="tok-str">"HostName"</span>: <span class="tok-str">"vpn3.hangocthanh.io.vn"</span>,
+        <span class="tok-str">"DERPPort"</span>: <span class="tok-num">443</span>,
+        <span class="tok-str">"STUNPort"</span>: <span class="tok-num">3478</span>,
+        <span class="tok-str">"IPv4"</span>:     <span class="tok-str">"64.176.23.196"</span>
+      }]
+    },
+    <span class="tok-str">"1001"</span>: {
+      <span class="tok-str">"RegionID"</span>: <span class="tok-num">1001</span>,  <span class="tok-com">// vpn6</span>
+      <span class="tok-str">"RegionCode"</span>: <span class="tok-str">"vpn6"</span>,
+      <span class="tok-str">"Nodes"</span>: [{ <span class="tok-str">"HostName"</span>: <span class="tok-str">"claude.hangocthanh.io.vn"</span>, <span class="tok-str">"DERPPort"</span>: <span class="tok-num">443</span> }]
+    }
+  }
+}</pre>
+  </figure>
+
+  <h2 id="https-probe">1.2 HTTPS Probe — Xác nhận node sống</h2>
+  <p>Client HTTP GET đến endpoint <code>/derp/probe</code> của mỗi node để xác nhận TLS và derper đang chạy:</p>
+
+  <figure class="diagram">
+    <div class="svgwrap">
+    <svg viewBox="0 0 700 160" role="img" aria-label="HTTPS probe flow">
+      <defs>
+        <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--muted-foreground)"/>
+        </marker>
+        <marker id="arr-ok" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--ok)"/>
+        </marker>
+        <marker id="arr-bad" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--bad)"/>
+        </marker>
+      </defs>
+      <!-- Client -->
+      <rect class="box-brand" x="20" y="50" width="130" height="60" rx="10"/>
+      <text class="tb" x="85" y="79" text-anchor="middle" font-size="14" font-weight="700">Client</text>
+      <text class="tm" x="85" y="97" text-anchor="middle" font-size="11">tailscaled</text>
+
+      <!-- vpn3 -->
+      <rect class="box-ok" x="270" y="22" width="150" height="52" rx="10"/>
+      <text class="t" x="345" y="45" text-anchor="middle" font-size="13" font-weight="700">vpn3 · 64.176.23.196</text>
+      <text class="tm" x="345" y="62" text-anchor="middle" font-size="11">TCP/443 · /derp/probe</text>
+
+      <!-- vpn6 -->
+      <rect class="box-ok" x="270" y="92" width="150" height="52" rx="10"/>
+      <text class="t" x="345" y="115" text-anchor="middle" font-size="13" font-weight="700">vpn6 · claude.h…</text>
+      <text class="tm" x="345" y="132" text-anchor="middle" font-size="11">TCP/443 · /derp/probe</text>
+
+      <!-- Arrows client → nodes -->
+      <line class="ln" x1="150" y1="68" x2="270" y2="48" marker-end="url(#arr)"/>
+      <line class="ln" x1="150" y1="90" x2="270" y2="118" marker-end="url(--arr)"/>
+
+      <!-- Response vpn3 OK -->
+      <rect class="box-ok" x="460" y="22" width="120" height="52" rx="10"/>
+      <text class="tok" x="520" y="48" text-anchor="middle" font-size="13">200 OK</text>
+      <text class="tm" x="520" y="64" text-anchor="middle" font-size="11">node healthy ✓</text>
+      <line stroke="var(--ok)" stroke-width="1.8" x1="420" y1="48" x2="460" y2="48" marker-end="url(#arr-ok)"/>
+
+      <!-- Response vpn6 timeout -->
+      <rect class="box-bad" x="460" y="92" width="120" height="52" rx="10"/>
+      <text style="fill:var(--bad);font-weight:700" x="520" y="118" text-anchor="middle" font-size="13" font-family="Inter,sans-serif">TIMEOUT</text>
+      <text class="tm" x="520" y="134" text-anchor="middle" font-size="11">node skip ✗</text>
+      <line stroke="var(--bad)" stroke-width="1.8" stroke-dasharray="5 4" x1="420" y1="118" x2="460" y2="118" marker-end="url(#arr-bad)"/>
+
+      <text class="tm" x="190" y="64" font-size="11" text-anchor="middle">GET /derp/probe</text>
+      <text class="tm" x="190" y="130" font-size="11" text-anchor="middle">GET /derp/probe</text>
+    </svg>
+    </div>
+    <figcaption>HTTPS probe song song đến tất cả node trong DERPMap. Timeout ~5s → node bị loại khỏi pool. Probe lại mỗi ~30s.</figcaption>
+  </figure>
+
+  <h2 id="stun-probe">1.3 STUN Probe — Đo latency thực tế (UDP)</h2>
+  <p>
+    Sau khi xác nhận node sống qua HTTPS, client đo <strong>round-trip time thực</strong> bằng giao thức
+    STUN (UDP/3478). STUN không cần TLS nên đo đúng network latency, không bị overhead handshake.
+  </p>
+
+  <figure class="diagram">
+    <div class="svgwrap">
+    <svg viewBox="0 0 720 200" role="img" aria-label="STUN probe và RTT measurement">
+      <defs>
+        <marker id="arr2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--muted-foreground)"/>
+        </marker>
+      </defs>
+
+      <!-- Timeline -->
+      <line class="ln" x1="80" y1="30" x2="80" y2="180"/>
+      <line class="ln" x1="400" y1="30" x2="400" y2="180"/>
+      <line class="ln" x1="620" y1="30" x2="620" y2="180"/>
+
+      <text class="t" x="80" y="20" text-anchor="middle" font-size="13" font-weight="700">Client</text>
+      <text class="t" x="400" y="20" text-anchor="middle" font-size="13" font-weight="700">vpn3:3478 (UDP)</text>
+      <text class="t" x="620" y="20" text-anchor="middle" font-size="13" font-weight="700">vpn6:3478 (UDP)</text>
+
+      <!-- Send vpn3 -->
+      <line class="ln" x1="80" y1="60" x2="400" y2="80" marker-end="url(#arr2)"/>
+      <text class="tm mono" x="220" y="62" text-anchor="middle" font-size="11">STUN Binding Req  T₀</text>
+
+      <!-- Reply vpn3 -->
+      <line stroke="var(--ok)" stroke-width="2" x1="400" y1="100" x2="80" y2="120" marker-end="url(#arr2)"/>
+      <text style="fill:var(--ok);font-size:11px;font-family:ui-monospace,Consolas,monospace" x="220" y="122" text-anchor="middle">Binding Response  T₁ · RTT=T₁-T₀ = 12ms</text>
+
+      <!-- Send vpn6 -->
+      <line class="ln" x1="80" y1="140" x2="620" y2="155" marker-end="url(#arr2)"/>
+      <text class="tm mono" x="350" y="137" text-anchor="middle" font-size="11">STUN Binding Req</text>
+
+      <!-- Reply vpn6 -->
+      <line stroke="var(--ok)" stroke-width="2" x1="620" y1="175" x2="80" y2="175" marker-end="url(#arr2)"/>
+      <text style="fill:var(--ok);font-size:11px;font-family:ui-monospace,Consolas,monospace" x="350" y="192" text-anchor="middle">Binding Response · RTT = 48ms</text>
+    </svg>
+    </div>
+    <figcaption>STUN probe song song tới tất cả region sống. Kết quả RTT làm đầu vào cho thuật toán chọn home DERP.</figcaption>
+  </figure>
+
+  <h2 id="algo">1.4 Home DERP Selection Algorithm</h2>
+  <p>
+    Client chạy vòng lặp background mỗi ~30 giây để cập nhật home DERP:
+  </p>
+
+  <figure class="diagram">
+    <div class="svgwrap">
+    <svg viewBox="0 0 780 340" role="img" aria-label="Home DERP selection flowchart">
+      <defs>
+        <marker id="fa" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--muted-foreground)"/>
+        </marker>
+        <marker id="fa-ok" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--ok)"/>
+        </marker>
+        <marker id="fa-bad" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--bad)"/>
+        </marker>
+      </defs>
+
+      <!-- Start -->
+      <rect class="box-muted" x="290" y="10" width="200" height="44" rx="22"/>
+      <text class="t" x="390" y="38" text-anchor="middle" font-size="13">Bắt đầu / re-probe (~30s)</text>
+
+      <!-- Load DERPMap -->
+      <line class="ln" x1="390" y1="54" x2="390" y2="84" marker-end="url(#fa)"/>
+      <rect class="box" x="270" y="84" width="240" height="40" rx="8"/>
+      <text class="t" x="390" y="109" text-anchor="middle" font-size="13">Lấy danh sách regions từ DERPMap</text>
+
+      <!-- HTTPS probe -->
+      <line class="ln" x1="390" y1="124" x2="390" y2="154" marker-end="url(#fa)"/>
+      <rect class="box" x="260" y="154" width="260" height="40" rx="8"/>
+      <text class="t" x="390" y="179" text-anchor="middle" font-size="13">HTTPS probe → lọc node sống</text>
+
+      <!-- STUN probe -->
+      <line class="ln" x1="390" y1="194" x2="390" y2="224" marker-end="url(#fa)"/>
+      <rect class="box" x="260" y="224" width="260" height="40" rx="8"/>
+      <text class="t" x="390" y="249" text-anchor="middle" font-size="13">STUN probe → đo RTT từng region</text>
+
+      <!-- Score -->
+      <line class="ln" x1="390" y1="264" x2="390" y2="284" marker-end="url(#fa)"/>
+      <rect class="box-brand" x="210" y="284" width="360" height="42" rx="8"/>
+      <text class="tb" x="390" y="302" text-anchor="middle" font-size="13">score = RTT × priority_weight</text>
+      <text class="tm" x="390" y="318" text-anchor="middle" font-size="11">(priority nhỏ → weight thấp → ưu tiên)</text>
+
+      <!-- Decoration: priority labels -->
+      <rect class="box-ok" x="20" y="224" width="180" height="60" rx="8"/>
+      <text class="t" x="110" y="248" text-anchor="middle" font-size="12" font-weight="700">priority = 1</text>
+      <text class="tm" x="110" y="265" text-anchor="middle" font-size="11">weight = 0.5×</text>
+      <text class="tm" x="110" y="280" text-anchor="middle" font-size="11">ưu tiên cao nhất</text>
+      <line class="ln-d" x1="200" y1="254" x2="260" y2="254"/>
+
+      <rect class="box-warn" x="580" y="224" width="180" height="60" rx="8"/>
+      <text class="t" x="670" y="248" text-anchor="middle" font-size="12" font-weight="700">priority = 100</text>
+      <text class="tm" x="670" y="265" text-anchor="middle" font-size="11">weight = 2×</text>
+      <text class="tm" x="670" y="280" text-anchor="middle" font-size="11">chỉ thắng nếu RTT rất thấp</text>
+      <line class="ln-d" x1="520" y1="254" x2="580" y2="254"/>
+    </svg>
+    </div>
+    <figcaption>
+      <strong>Điểm mấu chốt:</strong> <code>priority</code> nhỏ → <code>weight</code> thấp → score nhỏ hơn → được chọn khi RTT xấp xỉ bằng nhau.
+      Nhưng client vẫn có thể chọn region priority cao nếu RTT của nó thấp hơn đáng kể.
+      Priority là <em>gợi ý có trọng số</em>, không phải loại trừ tuyệt đối.
+    </figcaption>
+  </figure>
+
+  <h2 id="runtime">1.5 Runtime Relay Detection</h2>
+  <p>Kiểm tra peer nào đang relay và qua region nào:</p>
+  <figure class="code">
+    <figcaption>tailscale status — xem relay đang dùng<button class="copy" onclick="copyCode(this)">Copy</button></figcaption>
+    <pre><span class="tok-com"># Xem tất cả peer + relay</span>
+tailscale status --json | jq <span class="tok-str">'.Peer[] | {host:.HostName, relay:.Relay, direct:.CurAddr}'</span>
+
+<span class="tok-com"># Output ví dụ:</span>
+<span class="tok-com"># { "host": "desktop-abc", "relay": "vpn3", "direct": "" }   ← đang relay</span>
+<span class="tok-com"># { "host": "phone-xyz",   "relay": "vpn6", "direct": "1.2.3.4:41823" } ← có direct</span>
+
+<span class="tok-com"># CurAddr = "127.3.3.40:900" → magic DERP addr = relay qua region 900</span>
+<span class="tok-com"># CurAddr = "" hoặc real IP  → check Relay field</span>
+
+tailscale netcheck
+<span class="tok-com"># → "Preferred DERP: vpn3  (latency: 12.4ms)"</span></pre>
+  </figure>
+
+  <!-- ===== SECTION 2: LIMITS ===== -->
+  <h2 id="current-arch">2.1 Kiến trúc hiện tại — Global DERPMap</h2>
+
+  <figure class="diagram">
+    <div class="svgwrap">
+    <svg viewBox="0 0 760 260" role="img" aria-label="Flow global DERPMap hiện tại">
+      <defs>
+        <marker id="ga" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--muted-foreground)"/>
+        </marker>
+      </defs>
+
+      <!-- Admin -->
+      <rect class="box-brand" x="10" y="90" width="140" height="52" rx="10"/>
+      <text class="tb" x="80" y="113" text-anchor="middle" font-size="13" font-weight="700">Admin Dashboard</text>
+      <text class="tm" x="80" y="130" text-anchor="middle" font-size="11">PATCH priority / enable</text>
+
+      <!-- DB -->
+      <rect class="box" x="190" y="90" width="130" height="52" rx="10"/>
+      <text class="t" x="255" y="113" text-anchor="middle" font-size="13" font-weight="700">Neon Postgres</text>
+      <text class="tm" x="255" y="130" text-anchor="middle" font-size="11">derp_nodes table</text>
+      <line class="ln" x1="150" y1="116" x2="190" y2="116" marker-end="url(#ga)"/>
+
+      <!-- derpmap.json -->
+      <rect class="box-ok" x="358" y="90" width="145" height="52" rx="10"/>
+      <text class="t" x="430" y="113" text-anchor="middle" font-size="13" font-weight="700">/derpmap.json</text>
+      <text class="tm" x="430" y="130" text-anchor="middle" font-size="11">build-derpmap.ts</text>
+      <line class="ln" x1="320" y1="116" x2="358" y2="116" marker-end="url(#ga)"/>
+
+      <!-- Headscale -->
+      <rect class="box-muted" x="538" y="90" width="130" height="52" rx="10"/>
+      <text class="t" x="603" y="108" text-anchor="middle" font-size="13" font-weight="700">Headscale</text>
+      <text class="tm" x="603" y="124" text-anchor="middle" font-size="11">poll ≤10s</text>
+      <text class="tm" x="603" y="138" text-anchor="middle" font-size="11">derp.urls config</text>
+      <line class="ln" x1="503" y1="116" x2="538" y2="116" marker-end="url(#ga)"/>
+
+      <!-- Clients -->
+      <rect class="box" x="558" y="170" width="86" height="38" rx="8"/>
+      <text class="t" x="601" y="195" text-anchor="middle" font-size="12">Client A</text>
+      <rect class="box" x="652" y="170" width="86" height="38" rx="8"/>
+      <text class="t" x="695" y="195" text-anchor="middle" font-size="12">Client B</text>
+      <rect class="box" x="464" y="170" width="86" height="38" rx="8"/>
+      <text class="t" x="507" y="195" text-anchor="middle" font-size="12">Client C</text>
+
+      <line class="ln" x1="603" y1="142" x2="507" y2="170" marker-end="url(#ga)"/>
+      <line class="ln" x1="603" y1="142" x2="601" y2="170" marker-end="url(#ga)"/>
+      <line class="ln" x1="603" y1="142" x2="695" y2="170" marker-end="url(#ga)"/>
+
+      <text class="tm" x="610" y="160" font-size="11">MapResponse — CÙNG DERPMap cho TẤT CẢ</text>
+
+      <!-- Warning badge -->
+      <rect class="box-warn" x="10" y="190" width="420" height="42" rx="8"/>
+      <text style="fill:var(--warn);font-weight:700;font-family:Inter,sans-serif" x="220" y="208" text-anchor="middle" font-size="13">⚠ Giới hạn: không có cơ chế per-client</text>
+      <text class="tm" x="220" y="224" text-anchor="middle" font-size="11">Mọi client nhận cùng DERPMap → tự chọn theo latency đo được</text>
+    </svg>
+    </div>
+    <figcaption>Headscale poll một URL global duy nhất (<code>derp.urls</code>) và đẩy cùng một DERPMap cho tất cả client. Không có hook per-node trong luồng này.</figcaption>
+  </figure>
+
+  <h2 id="limits">2.2 Tại sao cần force routing?</h2>
+  <table>
+    <thead><tr><th>Tình huống</th><th>Vấn đề nếu không force</th></tr></thead>
+    <tbody>
+      <tr><td>Bảo trì vpn3, muốn drain</td><td>Priority cao chưa đủ — client gần vpn3 vẫn chọn vì RTT thấp</td></tr>
+      <tr><td>Debug traffic của 1 peer cụ thể</td><td>Không biết client sẽ qua node nào, không control được</td></tr>
+      <tr><td>Compliance: client VN phải qua vpn3</td><td>Không enforce được, client tự chọn theo latency</td></tr>
+      <tr><td>Load balancing chủ động</td><td>Không phân phối được theo business logic</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ===== SECTION 3: SOLUTIONS ===== -->
+  <h2 id="compare">3.1 So sánh các Approach</h2>
+  <table>
+    <thead><tr><th>Approach</th><th>Độ chính xác</th><th>Patch headscale?</th><th>Phức tạp</th><th>Phù hợp</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>A — Priority (đã có)</strong></td>
+        <td><span class="pill warn">Thấp (soft)</span></td>
+        <td><span class="pill ok">Không</span></td>
+        <td><span class="pill ok">Thấp</span></td>
+        <td>Drain maintenance, prefer region chung</td>
+      </tr>
+      <tr>
+        <td><strong>C — Firewall-based</strong></td>
+        <td><span class="pill brand">Cao (per-IP)</span></td>
+        <td><span class="pill ok">Không</span></td>
+        <td><span class="pill warn">Trung bình</span></td>
+        <td>Client IP tương đối cố định</td>
+      </tr>
+      <tr>
+        <td><strong>B — Headscale patch</strong></td>
+        <td><span class="pill ok">Cao nhất (per-node-key)</span></td>
+        <td><span class="pill bad">Có</span></td>
+        <td><span class="pill bad">Cao</span></td>
+        <td>Client roam / cần audit trail rõ ràng</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ===== APPROACH A ===== -->
+  <h2 id="approach-a">3.2 Approach A — Priority Manipulation (đã có sẵn)</h2>
+  <p>
+    Field <code>priority</code> trong <code>derp_nodes</code> → <code>HomeParams.RegionScore</code> trong DERPMap
+    → được nhân với RTT đo được. <strong>Số nhỏ = ưu tiên cao.</strong>
+  </p>
+  <div class="callout ok">
+    <strong>Đã implement:</strong> Dashboard hiện tại hỗ trợ đặt priority qua API và UI. Không cần thêm code.
+  </div>
+  <figure class="code">
+    <figcaption>API — Đặt priority cho DERP node<button class="copy" onclick="copyCode(this)">Copy</button></figcaption>
+    <pre><span class="tok-com"># Ưu tiên vpn3 cao nhất</span>
+PATCH /api/derp/nodes/<span class="tok-num">900</span>/priority
+{ <span class="tok-str">"priority"</span>: <span class="tok-num">1</span> }
+
+<span class="tok-com"># Giảm ưu tiên vpn6 (maintenance mode)</span>
+PATCH /api/derp/nodes/<span class="tok-num">1001</span>/priority
+{ <span class="tok-str">"priority"</span>: <span class="tok-num">999</span> }
+
+<span class="tok-com"># Tắt hẳn node (xóa khỏi DERPMap)</span>
+PATCH /api/derp/nodes/<span class="tok-num">1001</span>/enable
+{ <span class="tok-str">"enabled"</span>: <span class="tok-kw">false</span> }</pre>
+  </figure>
+  <p>
+    <strong>Hiệu quả:</strong> ~80–90% client chọn region priority thấp khi RTT xấp xỉ bằng nhau.<br>
+    <strong>Giới hạn:</strong> Client ở gần vpn6 (RTT 5ms) vẫn chọn vpn6 dù priority = 999 nếu vpn3 RTT = 120ms.
+  </p>
+
+  <!-- ===== APPROACH C ===== -->
+  <h2 id="approach-c">3.3 Approach C — Firewall-based (thực tế nhất, không cần patch)</h2>
+  <p>
+    Dashboard gửi iptables rule đến từng DERP server: <strong>block source IP của client</strong> khỏi
+    DERP port trên các node không muốn client đó dùng.
+    Client probe bị timeout → tự loại node đó → chỉ còn node được phép.
+  </p>
+
+  <figure class="diagram">
+    <div class="svgwrap">
+    <svg viewBox="0 0 820 300" role="img" aria-label="Firewall-based force routing flow">
+      <defs>
+        <marker id="ca" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--muted-foreground)"/>
+        </marker>
+        <marker id="ca-bad" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--bad)"/>
+        </marker>
+        <marker id="ca-ok" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--ok)"/>
+        </marker>
+      </defs>
+
+      <!-- Admin -->
+      <rect class="box-brand" x="10" y="20" width="155" height="50" rx="10"/>
+      <text class="tb" x="87" y="43" text-anchor="middle" font-size="13" font-weight="700">Admin Dashboard</text>
+      <text class="tm" x="87" y="60" text-anchor="middle" font-size="11">POST /api/derp-routes</text>
+
+      <!-- Backend -->
+      <rect class="box" x="210" y="20" width="155" height="50" rx="10"/>
+      <text class="t" x="287" y="43" text-anchor="middle" font-size="13" font-weight="700">Backend (Fastify)</text>
+      <text class="tm" x="287" y="60" text-anchor="middle" font-size="11">firewall-sync.ts</text>
+      <line class="ln" x1="165" y1="45" x2="210" y2="45" marker-end="url(#ca)"/>
+
+      <!-- vpn3 server -->
+      <rect class="box-ok" x="430" y="10" width="170" height="52" rx="10"/>
+      <text class="t" x="515" y="30" text-anchor="middle" font-size="13" font-weight="700">vpn3 server</text>
+      <text class="tm" x="515" y="46" text-anchor="middle" font-size="11">iptables DERP-FORCE chain</text>
+      <text class="tok" x="515" y="59" text-anchor="middle" font-size="11">ACCEPT 1.2.3.4 → port 443/3478</text>
+      <line class="ln" x1="365" y1="35" x2="430" y2="26" marker-end="url(#ca)"/>
+
+      <!-- vpn6 server -->
+      <rect class="box-bad" x="430" y="82" width="170" height="52" rx="10"/>
+      <text class="t" x="515" y="102" text-anchor="middle" font-size="13" font-weight="700">vpn6 server</text>
+      <text class="tm" x="515" y="118" text-anchor="middle" font-size="11">iptables DERP-FORCE chain</text>
+      <text style="fill:var(--bad);font-weight:700;font-family:Inter,sans-serif" x="515" y="131" text-anchor="middle" font-size="11">DROP 1.2.3.4 → port 443/3478</text>
+      <line class="ln" x1="365" y1="55" x2="430" y2="98" marker-end="url(#ca)"/>
+
+      <!-- SSH label -->
+      <text class="tm" x="395" y="22" text-anchor="middle" font-size="10">SSH / API</text>
+      <text class="tm" x="395" y="78" text-anchor="middle" font-size="10">SSH / API</text>
+
+      <!-- Client -->
+      <rect class="box-brand" x="10" y="200" width="155" height="52" rx="10"/>
+      <text class="tb" x="87" y="222" text-anchor="middle" font-size="13" font-weight="700">Client (1.2.3.4)</text>
+      <text class="tm" x="87" y="240" text-anchor="middle" font-size="11">probe DERP nodes</text>
+
+      <!-- Client → vpn3 OK -->
+      <line stroke="var(--ok)" stroke-width="1.8" x1="165" y1="218" x2="430" y2="36" marker-end="url(#ca-ok)"/>
+      <text style="fill:var(--ok);font-size:11px;font-family:Inter,sans-serif" x="310" y="110" text-anchor="middle">vpn3 probe → 200 OK → chọn ✓</text>
+
+      <!-- Client → vpn6 DROP -->
+      <line stroke="var(--bad)" stroke-width="1.8" stroke-dasharray="5 4" x1="165" y1="230" x2="430" y2="108" marker-end="url(#ca-bad)"/>
+      <text style="fill:var(--bad);font-size:11px;font-family:Inter,sans-serif" x="310" y="185" text-anchor="middle">vpn6 probe → TIMEOUT → skip ✗</text>
+
+      <!-- Result -->
+      <rect class="box-ok" x="625" y="150" width="185" height="52" rx="10"/>
+      <text class="tok" x="717" y="172" text-anchor="middle" font-size="14" font-weight="700">Home DERP = vpn3</text>
+      <text class="tm" x="717" y="190" text-anchor="middle" font-size="11">bắt buộc, không thể bypass</text>
+    </svg>
+    </div>
+    <figcaption>Client 1.2.3.4 được assign → vpn3: vpn6 DROP tất cả traffic từ IP đó. Client probe vpn6 timeout, chỉ còn vpn3 trong pool.</figcaption>
+  </figure>
+
+  <h3>DB Schema bổ sung (Approach C)</h3>
+  <figure class="code">
+    <figcaption>SQL — derp_force_routes table<button class="copy" onclick="copyCode(this)">Copy</button></figcaption>
+    <pre><span class="tok-kw">CREATE TABLE</span> derp_force_routes (
+  id                <span class="tok-kw">SERIAL PRIMARY KEY</span>,
+  client_ip         <span class="tok-kw">INET NOT NULL</span>,
+  allowed_region_id <span class="tok-kw">INTEGER NOT NULL REFERENCES</span> derp_regions(id),
+  note              <span class="tok-kw">TEXT</span>,
+  created_by        <span class="tok-kw">TEXT NOT NULL</span>,
+  created_at        <span class="tok-kw">TIMESTAMPTZ DEFAULT</span> now(),
+  updated_at        <span class="tok-kw">TIMESTAMPTZ DEFAULT</span> now(),
+  <span class="tok-kw">UNIQUE</span>(client_ip)
+);</pre>
+  </figure>
+
+  <h3>Firewall sync logic (TypeScript)</h3>
+  <figure class="code">
+    <figcaption>server/src/lib/firewall-sync.ts<button class="copy" onclick="copyCode(this)">Copy</button></figcaption>
+    <pre><span class="tok-kw">async function</span> <span class="tok-str">syncFirewallRules</span>(routes: DerpRoute[]) {
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> server <span class="tok-kw">of</span> ALL_DERP_SERVERS) {
+    <span class="tok-kw">const</span> ssh = <span class="tok-kw">await</span> connectSSH(server.host, server.sshKeyPath)
+
+    <span class="tok-com">// Reset custom chain</span>
+    <span class="tok-kw">await</span> ssh.exec(<span class="tok-str">'iptables -F DERP-FORCE 2>/dev/null || iptables -N DERP-FORCE'</span>)
+
+    <span class="tok-kw">for</span> (<span class="tok-kw">const</span> r <span class="tok-kw">of</span> routes) {
+      <span class="tok-kw">if</span> (r.allowed_region_id !== server.regionId) {
+        <span class="tok-com">// Block IP này trên server không được phép</span>
+        <span class="tok-kw">await</span> ssh.exec(
+          <span class="tok-str">`iptables -A DERP-FORCE -s ${r.client_ip} -p tcp --dport 443 -j DROP`</span>
+        )
+        <span class="tok-kw">await</span> ssh.exec(
+          <span class="tok-str">`iptables -A DERP-FORCE -s ${r.client_ip} -p udp --dport 3478 -j DROP`</span>
+        )
+      }
+    }
+
+    <span class="tok-com">// Đảm bảo chain được áp dụng</span>
+    <span class="tok-kw">await</span> ssh.exec(
+      <span class="tok-str">'iptables -C INPUT -j DERP-FORCE || iptables -I INPUT 1 -j DERP-FORCE'</span>
+    )
+    <span class="tok-kw">await</span> ssh.close()
+  }
+}</pre>
+  </figure>
+
+  <div class="callout tip">
+    <strong>Lưu ý quan trọng — Approach C:</strong> Phụ thuộc IP thực của client. Nếu client ở sau CGNAT
+    (nhiều client cùng IP), toàn bộ CGNAT bị ảnh hưởng. Cần biết và lưu IP mới nhất của từng client
+    (lấy từ headscale node info hoặc tailscale status).
+  </div>
+
+  <!-- ===== APPROACH B ===== -->
+  <h2 id="approach-b">3.4 Approach B — Per-node DERPMap qua Headscale Patch</h2>
+  <p>
+    Patch headscale để trước khi gửi <code>MapResponse</code> cho một peer, query dashboard API lấy
+    DERPMap đã filter riêng cho peer đó (theo <code>node_key</code>). Client chỉ thấy region được phân công
+    → không có node nào khác để chọn.
+  </p>
+
+  <figure class="diagram">
+    <div class="svgwrap">
+    <svg viewBox="0 0 800 360" role="img" aria-label="Headscale patch sequence">
+      <defs>
+        <marker id="ba" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="var(--muted-foreground)"/>
+        </marker>
+      </defs>
+
+      <!-- Lifelines -->
+      <text class="t" x="80" y="20" text-anchor="middle" font-size="12" font-weight="700">Admin</text>
+      <text class="t" x="220" y="20" text-anchor="middle" font-size="12" font-weight="700">Dashboard</text>
+      <text class="t" x="380" y="20" text-anchor="middle" font-size="12" font-weight="700">DB (Neon)</text>
+      <text class="t" x="550" y="20" text-anchor="middle" font-size="12" font-weight="700">Headscale (patch)</text>
+      <text class="t" x="720" y="20" text-anchor="middle" font-size="12" font-weight="700">Client</text>
+
+      <line class="ln-d" x1="80"  y1="26" x2="80"  y2="360"/>
+      <line class="ln-d" x1="220" y1="26" x2="220" y2="360"/>
+      <line class="ln-d" x1="380" y1="26" x2="380" y2="360"/>
+      <line class="ln-d" x1="550" y1="26" x2="550" y2="360"/>
+      <line class="ln-d" x1="720" y1="26" x2="720" y2="360"/>
+
+      <!-- Step 1: Admin assign -->
+      <line class="ln" x1="80" y1="60" x2="220" y2="60" marker-end="url(#ba)"/>
+      <text class="tm" x="150" y="55" text-anchor="middle" font-size="11">POST /api/derp-assignments</text>
+      <text class="tm" x="150" y="72" text-anchor="middle" font-size="10">{ node_key: "nkABC", region_id: 900 }</text>
+
+      <line class="ln" x1="220" y1="90" x2="380" y2="90" marker-end="url(#ba)"/>
+      <text class="tm" x="300" y="84" text-anchor="middle" font-size="11">INSERT derp_assignments</text>
+
+      <line class="ln-d" x1="380" y1="108" x2="220" y2="108" marker-end="url(#ba)"/>
+      <text class="tm" x="300" y="103" text-anchor="middle" font-size="11">OK</text>
+
+      <!-- Step 2: Client poll map -->
+      <line class="ln" x1="720" y1="150" x2="550" y2="150" marker-end="url(#ba)"/>
+      <text class="tm" x="635" y="144" text-anchor="middle" font-size="11">POST /machine/map (mỗi ~60s)</text>
+
+      <!-- Headscale → Dashboard internal -->
+      <line class="ln" x1="550" y1="178" x2="220" y2="178" marker-end="url(#ba)"/>
+      <text class="tm" x="385" y="172" text-anchor="middle" font-size="11">GET /api/internal/derp-map/nkABC</text>
+
+      <line class="ln" x1="220" y1="200" x2="380" y2="200" marker-end="url(#ba)"/>
+      <text class="tm" x="300" y="194" text-anchor="middle" font-size="11">SELECT region_id WHERE node_key=nkABC</text>
+
+      <line class="ln-d" x1="380" y1="218" x2="220" y2="218" marker-end="url(#ba)"/>
+      <text class="tm" x="300" y="213" text-anchor="middle" font-size="11">region_id = 900</text>
+
+      <line class="ln-d" x1="220" y1="240" x2="550" y2="240" marker-end="url(#ba)"/>
+      <text class="tm" x="385" y="235" text-anchor="middle" font-size="11">{ filtered: true, derpmap: {900: vpn3 only} }</text>
+
+      <!-- Headscale filter + response -->
+      <rect class="box-brand" x="470" y="250" width="160" height="30" rx="6"/>
+      <text class="tb" x="550" y="270" text-anchor="middle" font-size="11">filterDERPMap(full, 900)</text>
+
+      <line class="ln-d" x1="550" y1="310" x2="720" y2="310" marker-end="url(#ba)"/>
+      <text class="tm" x="635" y="304" text-anchor="middle" font-size="11">MapResponse { DERPMap: {900: vpn3} }</text>
+
+      <rect class="box-ok" x="640" y="318" width="160" height="36" rx="8"/>
+      <text class="tok" x="720" y="337" text-anchor="middle" font-size="12" font-weight="700">Home DERP = vpn3 ✓</text>
+      <text class="tm" x="720" y="350" text-anchor="middle" font-size="10">chỉ 1 region trong map</text>
+    </svg>
+    </div>
+    <figcaption>Headscale patch: mỗi lần client poll <code>/machine/map</code>, headscale query dashboard API để lấy DERPMap per-node. Không có assignment → fallback về global map như cũ.</figcaption>
+  </figure>
+
+  <h3>DB Schema bổ sung (Approach B)</h3>
+  <figure class="code">
+    <figcaption>SQL — derp_assignments table<button class="copy" onclick="copyCode(this)">Copy</button></figcaption>
+    <pre><span class="tok-kw">CREATE TABLE</span> derp_assignments (
+  id            <span class="tok-kw">SERIAL PRIMARY KEY</span>,
+  node_key      <span class="tok-kw">TEXT NOT NULL UNIQUE</span>,   <span class="tok-com">-- Tailscale node public key</span>
+  node_hostname <span class="tok-kw">TEXT</span>,                    <span class="tok-com">-- cache hiển thị UI</span>
+  region_id     <span class="tok-kw">INTEGER NOT NULL REFERENCES</span> derp_regions(id),
+  force_only    <span class="tok-kw">BOOLEAN DEFAULT</span> <span class="tok-kw">true</span>,   <span class="tok-com">-- true = chỉ region này</span>
+  assigned_by   <span class="tok-kw">TEXT NOT NULL</span>,
+  created_at    <span class="tok-kw">TIMESTAMPTZ DEFAULT</span> now(),
+  updated_at    <span class="tok-kw">TIMESTAMPTZ DEFAULT</span> now()
+);
+<span class="tok-kw">CREATE INDEX ON</span> derp_assignments(node_key);</pre>
+  </figure>
+
+  <h3>Headscale Go patch (minimal)</h3>
+  <figure class="code">
+    <figcaption>Go — patchDERPMap trong map handler<button class="copy" onclick="copyCode(this)">Copy</button></figcaption>
+    <pre><span class="tok-kw">func</span> (h *Headscale) patchDERPMap(
+  nodeKey key.NodePublic,
+  derpMap *tailcfg.DERPMap,
+) *tailcfg.DERPMap {
+  url := fmt.Sprintf(
+    <span class="tok-str">"%s/api/internal/derp-map/%s"</span>,
+    h.cfg.DashboardURL, nodeKey.String(),
+  )
+  req, _ := http.NewRequest(<span class="tok-str">"GET"</span>, url, <span class="tok-kw">nil</span>)
+  req.Header.Set(<span class="tok-str">"X-Internal-Secret"</span>, h.cfg.DashboardSecret)
+  req.Header.Set(<span class="tok-str">"X-Node-Key"</span>, nodeKey.String())
+
+  <span class="tok-com">// Timeout ngắn — không được block /machine/map handler</span>
+  ctx, cancel := context.WithTimeout(req.Context(), <span class="tok-num">500</span>*time.Millisecond)
+  <span class="tok-kw">defer</span> cancel()
+
+  resp, err := http.DefaultClient.Do(req.WithContext(ctx))
+  <span class="tok-kw">if</span> err != <span class="tok-kw">nil</span> || resp.StatusCode != <span class="tok-num">200</span> {
+    <span class="tok-kw">return</span> derpMap <span class="tok-com">// fallback: global map</span>
+  }
+  <span class="tok-kw">defer</span> resp.Body.Close()
+
+  <span class="tok-kw">var</span> result DashboardDERPMapResp
+  json.NewDecoder(resp.Body).Decode(&amp;result)
+  <span class="tok-kw">if</span> !result.Filtered {
+    <span class="tok-kw">return</span> derpMap
+  }
+  <span class="tok-kw">return</span> result.DERPMap
+}</pre>
+  </figure>
+
+  <div class="callout note">
+    <strong>Caching quan trọng:</strong> Mỗi client poll <code>/machine/map</code> mỗi ~60s → headscale
+    gọi dashboard API rất thường xuyên với nhiều client. Cần cache response trong dashboard backend
+    (Redis hoặc in-memory TTL ~30s) để tránh quá tải DB.
+  </div>
+
+  <!-- ===== SECTION 4: RECOMMENDATION ===== -->
+  <h2 id="recommendation">4. Lộ trình khuyến nghị</h2>
+
+  <div class="approach-grid">
+    <div class="approach-card">
+      <span class="tag" style="color:var(--ok)">Ngay bây giờ</span>
+      <h4>Approach A — Priority (đã có)</h4>
+      <p>Thêm UI "Maintenance Mode" button → set priority = 999 cho node muốn drain. <strong>Zero effort.</strong></p>
+    </div>
+    <div class="approach-card">
+      <span class="tag" style="color:var(--warn)">Ngắn hạn (1–2 tuần)</span>
+      <h4>Approach C — Firewall Sync</h4>
+      <p>Thêm table <code>derp_force_routes</code>, API endpoints, firewall-sync.ts, và UI tab "Force Routes" trong dashboard. Không cần patch Go.</p>
+    </div>
+    <div class="approach-card">
+      <span class="tag" style="color:var(--brand)">Dài hạn (khi cần)</span>
+      <h4>Approach B — Headscale Patch</h4>
+      <p>Fork headscale, thêm <code>patchDERPMap</code>, thêm table + API. Dùng khi client có IP động hoặc cần audit trail per-node-key rõ ràng.</p>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th>Mục tiêu cụ thể</th><th>Approach tối ưu</th></tr></thead>
+    <tbody>
+      <tr><td>Drain node bảo trì</td><td><span class="pill ok">A</span> set priority = 999</td></tr>
+      <tr><td>Hướng dẫn toàn bộ user ưu tiên một region</td><td><span class="pill ok">A</span> set priority thấp</td></tr>
+      <tr><td>Force per-client, IP cố định</td><td><span class="pill warn">C</span> firewall rule</td></tr>
+      <tr><td>Force per-client, IP roam / CGNAT</td><td><span class="pill brand">B</span> headscale patch</td></tr>
+      <tr><td>Compliance + audit trail rõ ràng</td><td><span class="pill brand">B</span> derp_assignments table</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ===== SECTION 5: MONITORING ===== -->
+  <h2 id="monitoring">5. Monitoring &amp; Verification</h2>
+
+  <h3>5.1 Kiểm tra client đang dùng DERP nào</h3>
+  <figure class="code">
+    <figcaption>Lệnh kiểm tra relay đang active<button class="copy" onclick="copyCode(this)">Copy</button></figcaption>
+    <pre><span class="tok-com"># Xem tất cả peer + relay hiện tại</span>
+tailscale status --json | jq <span class="tok-str">'.Peer[] | select(.Relay != "") | {h:.HostName, r:.Relay, d:.CurAddr}'</span>
+
+<span class="tok-com"># Quick check home DERP và latency</span>
+tailscale netcheck
+<span class="tok-com"># → "Preferred DERP: vpn3  (latency: 12.4ms)"</span>
+
+<span class="tok-com"># Magic DERP addr: CurAddr "127.3.3.40:900" = relay qua region 900</span></pre>
+  </figure>
+
+  <h3>5.2 Health probe từ backend (mỗi 30s)</h3>
+  <figure class="code">
+    <figcaption>TypeScript — probeDERPNode<button class="copy" onclick="copyCode(this)">Copy</button></figcaption>
+    <pre><span class="tok-kw">async function</span> probeDERPNode(hostname: string) {
+  <span class="tok-kw">const</span> start = Date.now()
+  <span class="tok-kw">try</span> {
+    <span class="tok-kw">const</span> res = <span class="tok-kw">await</span> fetch(<span class="tok-str">`https://${hostname}/derp/probe`</span>, {
+      signal: AbortSignal.timeout(<span class="tok-num">5000</span>)
+    })
+    <span class="tok-kw">return</span> { ok: res.ok, latencyMs: Date.now() - start }
+  } <span class="tok-kw">catch</span> {
+    <span class="tok-kw">return</span> { ok: <span class="tok-kw">false</span> }
+  }
+}</pre>
+  </figure>
+
+  <h3>5.3 Verify force routing đang hoạt động (Approach C)</h3>
+  <figure class="code">
+    <figcaption>Bash — kiểm tra iptables đã apply<button class="copy" onclick="copyCode(this)">Copy</button></figcaption>
+    <pre><span class="tok-com"># Trên vpn6 server — xác nhận IP bị DROP</span>
+iptables -L DERP-FORCE -n -v
+<span class="tok-com"># →  DROP  tcp  -- 1.2.3.4  0.0.0.0/0  tcp dpt:443</span>
+<span class="tok-com"># →  DROP  udp  -- 1.2.3.4  0.0.0.0/0  udp dpt:3478</span>
+
+<span class="tok-com"># Từ máy client: xác nhận probe bị block</span>
+curl -v --max-time 5 https://claude.hangocthanh.io.vn/derp/probe
+<span class="tok-com"># → timeout (không có response)</span>
+
+<span class="tok-com"># Sau đó tailscale netcheck sẽ cho thấy chỉ vpn3 được chọn</span>
+tailscale netcheck 2>&amp;1 | grep <span class="tok-str">"Preferred DERP"</span></pre>
+  </figure>
+
+  <!-- ===== SECTION 6: MIGRATION ===== -->
+  <h2 id="migration">6. Server Migration</h2>
+  <ul>
+    <li><strong>Backend (Fastify):</strong> không gắn vào server DERP. <code>derp_assignments</code> và <code>derp_force_routes</code> trong Neon Postgres → tự đi theo khi chuyển host. Chỉ cần update DNS <code>dashboard.hangocthanh.io.vn</code>.</li>
+    <li><strong>Approach C khi thêm DERP server mới:</strong> cấp SSH key cho backend, thêm entry vào <code>ALL_DERP_SERVERS</code>, gọi <code>POST /api/derp-routes/sync</code> để apply rules lên server mới.</li>
+    <li><strong>Approach B khi chuyển dashboard host:</strong> chỉ update <code>DashboardURL</code> trong headscale config (headscale restart là đủ, không cần patch lại).</li>
+    <li><strong>Thay DERP server:</strong> update <code>derp_nodes</code> table (HostName/IP mới) → <code>/derpmap.json</code> phản ánh ngay → headscale poll ≤10s → client nhận map mới và probe lại.</li>
+  </ul>
+
+  <footer class="pageinfo">
+    <span class="status">v1.0</span> &nbsp; Sinh: 2026-06-20 &nbsp;·&nbsp;
+    Source: <a href="derp-client-detection-force.md">derp-client-detection-force.md</a> &nbsp;·&nbsp;
+    Liên quan: <a href="derp-management.md">derp-management.md</a> · <a href="derp-architecture.html">derp-architecture.html</a>
+  </footer>
+</main>
+</div>
+
+<script>
+function copyCode(btn) {
+  const pre = btn.closest('figure.code').querySelector('pre')
+  navigator.clipboard.writeText(pre.innerText).then(() => {
+    const orig = btn.textContent
+    btn.textContent = 'Copied!'
+    setTimeout(() => btn.textContent = orig, 1800)
+  })
+}
+</script>
+</body>
+</html>

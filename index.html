@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tailscale Self-Host Docs</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #18181b;
+      --border: #27272a;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --violet: #7c3aed;
+      --violet-hover: #6d28d9;
+      --blue: #2563eb;
+      --blue-hover: #1d4ed8;
+      --emerald: #059669;
+      --amber: #d97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      min-height: 100vh; padding: 2rem 1rem;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    header { margin-bottom: 2.5rem; }
+    header h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; }
+    header p { color: var(--muted); margin-top: 0.4rem; font-size: 0.95rem; }
+    .badge {
+      display: inline-block; font-size: 0.7rem; font-weight: 600;
+      padding: 0.15rem 0.5rem; border-radius: 9999px; margin-left: 0.5rem;
+      vertical-align: middle;
+    }
+    .badge-html { background: #3f3f46; color: #a1a1aa; }
+    .badge-md   { background: #1e3a5f; color: #93c5fd; }
+
+    section { margin-bottom: 2rem; }
+    section h2 {
+      font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem; margin-bottom: 1rem;
+    }
+    .grid { display: grid; gap: 0.75rem; grid-template-columns: 1fr; }
+    @media (min-width: 600px) { .grid { grid-template-columns: 1fr 1fr; } }
+
+    .card {
+      display: block; padding: 1rem 1.1rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 0.6rem; text-decoration: none; color: inherit;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .card:hover { border-color: var(--violet); background: #1c1c23; }
+    .card-title {
+      font-size: 0.9rem; font-weight: 600; display: flex; align-items: center;
+      gap: 0.35rem; margin-bottom: 0.25rem;
+    }
+    .card-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+
+    .icon { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
+
+    footer {
+      margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+      font-size: 0.78rem; color: var(--muted); text-align: center;
+    }
+    footer a { color: var(--violet); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Tailscale Self-Host Docs</h1>
+    <p>Tài liệu kỹ thuật hệ thống self-host Tailscale: headscale, DERP relay, dashboard, deployment.</p>
+  </header>
+
+  <!-- SYSTEM OVERVIEW -->
+  <section>
+    <h2>Tổng quan hệ thống</h2>
+    <div class="grid">
+      <a class="card" href="system-overview.html">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+          System Overview <span class="badge badge-html">HTML</span>
+        </div>
+        <div class="card-desc">Kiến trúc tổng thể: headscale, DERP relay, dashboard, client agent, node collector.</div>
+      </a>
+      <a class="card" href="architecture-modules.html">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 7.125C2.25 6.504 2.754 6 3.375 6h6c.621 0 1.125.504 1.125 1.125v3.75c0 .621-.504 1.125-1.125 1.125h-6a1.125 1.125 0 01-1.125-1.125v-3.75zM14.25 8.625c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125v8.25c0 .621-.504 1.125-1.125 1.125h-5.25a1.125 1.125 0 01-1.125-1.125v-8.25zM3.75 16.125c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125v2.25c0 .621-.504 1.125-1.125 1.125h-5.25a1.125 1.125 0 01-1.125-1.125v-2.25z"/></svg>
+          Architecture Modules <span class="badge badge-html">HTML</span>
+        </div>
+        <div class="card-desc">Chi tiết từng module: TailscaleRemote, shadcn-admin, deployHeadscale, tailscale_mod.</div>
+      </a>
+      <a class="card" href="architecture-target.html">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/></svg>
+          Architecture Target <span class="badge badge-html">HTML</span>
+        </div>
+        <div class="card-desc">Kiến trúc mục tiêu sau khi hoàn thiện tất cả feature.</div>
+      </a>
+      <a class="card" href="system-overview.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+          System Overview (MD) <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Phiên bản Markdown của tổng quan hệ thống.</div>
+      </a>
+    </div>
+  </section>
+
+  <!-- DERP RELAY -->
+  <section>
+    <h2>DERP Relay</h2>
+    <div class="grid">
+      <a class="card" href="derp-architecture.html">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+          DERP Architecture <span class="badge badge-html">HTML</span>
+        </div>
+        <div class="card-desc">Kiến trúc multi-DERP relay: vpn2/3/4/6, priority score, RegionScore mechanism.</div>
+      </a>
+      <a class="card" href="derp-client-detection-force.html">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+          Force DERP Priority <span class="badge badge-html">HTML</span>
+        </div>
+        <div class="card-desc">Ép client dùng DERP region ưu tiên bằng exponential RegionScore.</div>
+      </a>
+      <a class="card" href="derp-client-detection-force.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+          Force DERP Priority (MD) <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Phiên bản Markdown: scoreFromPriority exponential formula.</div>
+      </a>
+      <a class="card" href="custom-relay-deep-dive.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z"/></svg>
+          Custom Relay Deep Dive <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Phân tích sâu relay binary tự build (vpn5/vpn6), so sánh với derper chuẩn.</div>
+      </a>
+      <a class="card" href="DEPLOY-DERP-EXISTING-DOCKER.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 17.25v.75a2.25 2.25 0 01-2.25 2.25H4.5a2.25 2.25 0 01-2.25-2.25V6.108c0-1.135.845-2.098 1.976-2.192.373-.03.748-.057 1.123-.08M15.75 18H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08M15.75 18.75v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5A3.375 3.375 0 006.375 7.5H5.25m11.9-3.664A2.251 2.251 0 0015 2.25h-1.5a2.251 2.251 0 00-2.15 1.586"/></svg>
+          Deploy DERP on Existing Docker <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Thêm DERP relay vào VPS đã có Docker Compose stack (vpn3/4/5/6).</div>
+      </a>
+      <a class="card" href="derp-management.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/></svg>
+          DERP Management <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Quản lý DERP node qua dashboard (DB-backed, shadcn-admin).</div>
+      </a>
+      <a class="card" href="vpn5-architecture-comparison.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg>
+          VPN5 Architecture Comparison <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">So sánh relay binary tự build vs derper chuẩn cho vpn5.</div>
+      </a>
+      <a class="card" href="vpn5-derp-sequence-itops.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5"/></svg>
+          VPN5 DERP Sequence (ITOP) <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Sequence diagram luồng ITOP → DERP relay → votam qua vpn5.</div>
+      </a>
+    </div>
+  </section>
+
+  <!-- DEPLOYMENT & CI/CD -->
+  <section>
+    <h2>Triển khai &amp; CI/CD</h2>
+    <div class="grid">
+      <a class="card" href="DEPLOYMENT.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z"/></svg>
+          Deployment Guide <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Hướng dẫn deploy headscale + Caddy + DERP lên VPS từ đầu.</div>
+      </a>
+      <a class="card" href="CICD.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+          CI/CD Pipeline <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">GitHub Actions workflow: CI validate, deploy SSH, SMOKE gate, rollback.</div>
+      </a>
+      <a class="card" href="self-host-plan.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08M15.75 18.75v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5A3.375 3.375 0 006.375 7.5H5.25m11.9-3.664A2.251 2.251 0 0015 2.25h-1.5a2.251 2.251 0 00-2.15 1.586m5.8 0c.065.21.1.433.1.664v.75h-6V4.5c0-.231.035-.454.1-.664M6.75 7.5H4.875c-.621 0-1.125.504-1.125 1.125v12c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V16.5a9 9 0 00-9-9z"/></svg>
+          Self-Host Plan <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Kế hoạch tổng thể tự host Tailscale: headscale + DERP + proxy + monitoring.</div>
+      </a>
+      <a class="card" href="MIGRATION.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg>
+          Migration Guide <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Di chuyển headscale sang VPS mới: snapshot, DNS update, deploy key.</div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ADMIN DASHBOARD -->
+  <section>
+    <h2>Admin Dashboard</h2>
+    <div class="grid">
+      <a class="card" href="admin-dashboard.html">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5"/></svg>
+          Admin Dashboard <span class="badge badge-html">HTML</span>
+        </div>
+        <div class="card-desc">DERP dashboard: shadcn-admin + Fastify + Neon Postgres. Quản lý node, latency, client config.</div>
+      </a>
+    </div>
+  </section>
+
+  <!-- PING REPORTER -->
+  <section>
+    <h2>Ping Reporter / Node Collector</h2>
+    <div class="grid">
+      <a class="card" href="ping-reporter-netns-fix.html">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+          Ping Reporter NetNS Fix <span class="badge badge-html">HTML</span>
+        </div>
+        <div class="card-desc">Fix lỗi collector tách khỏi tailscale sidecar netns — /stats vẫn sống khi sidecar restart.</div>
+      </a>
+      <a class="card" href="ping-reporter-netns-fix.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+          Ping Reporter NetNS Fix (MD) <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Phiên bản Markdown.</div>
+      </a>
+    </div>
+  </section>
+
+  <!-- PROXY -->
+  <section>
+    <h2>Proxy / Client Agent</h2>
+    <div class="grid">
+      <a class="card" href="proxy-analysis.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+          Proxy Analysis <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Phân tích proxy chain: Tailscale SOCKS5 + gost + Squid, role itop/votam.</div>
+      </a>
+      <a class="card" href="proxy-patch-plan.md">
+        <div class="card-title">
+          <svg class="icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z"/></svg>
+          Proxy Patch Plan <span class="badge badge-md">MD</span>
+        </div>
+        <div class="card-desc">Kế hoạch patch proxy.conf, active_ports, Squid integration trong client agent.</div>
+      </a>
+    </div>
+  </section>
+
+  <footer>
+    <p>
+      <a href="https://github.com/vanbienperu3107/deployHeadscale">deployHeadscale</a> ·
+      <a href="https://github.com/vanbienperu3107/shadcnAdminCustom">shadcnAdminCustom</a> ·
+      <a href="https://github.com/vanbienperu3107/TailscaleRemote">TailscaleRemote</a> ·
+      <a href="https://github.com/vanbienperu3107/tailscale_mod">tailscale_mod</a>
+    </p>
+  </footer>
+</div>
+</body>
+</html>

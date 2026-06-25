@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tổng quan kiến trúc hệ thống — hangocthanh.io.vn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --background: oklch(1 0 0); --foreground: oklch(0.129 0.042 264.695);
+    --card: oklch(1 0 0); --card-foreground: oklch(0.129 0.042 264.695);
+    --muted: oklch(0.968 0.007 247.896); --muted-foreground: oklch(0.554 0.046 257.417);
+    --border: oklch(0.929 0.013 255.508);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-2: oklch(0.6 0.118 184.704);
+    --radius: 0.625rem;
+    --ok: var(--chart-2); --bad: var(--destructive);
+    --warn: oklch(0.769 0.188 70.08); --brand: oklch(0.488 0.243 264.376);
+    --link: var(--brand);
+    --ok-soft:    color-mix(in oklch, var(--ok)    14%, var(--card));
+    --bad-soft:   color-mix(in oklch, var(--bad)   13%, var(--card));
+    --warn-soft:  color-mix(in oklch, var(--warn)  16%, var(--card));
+    --brand-soft: color-mix(in oklch, var(--brand) 13%, var(--card));
+    --code-bg:    color-mix(in oklch, var(--muted) 80%, var(--background));
+    --sidebar-w: 272px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: oklch(0.129 0.042 264.695); --foreground: oklch(0.984 0.003 247.858);
+      --card: oklch(0.14 0.04 259.21); --card-foreground: oklch(0.984 0.003 247.858);
+      --muted: oklch(0.279 0.041 260.031); --muted-foreground: oklch(0.704 0.04 256.788);
+      --border: oklch(1 0 0 / 12%); --destructive: oklch(0.704 0.191 22.216);
+      --chart-2: oklch(0.696 0.17 162.48);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; font-family:"Inter",system-ui,sans-serif; background:var(--background); color:var(--foreground); line-height:1.65; font-size:16px; -webkit-font-smoothing:antialiased; }
+  .wrap { display:flex; min-height:100vh; }
+  nav.sidebar { width:var(--sidebar-w); flex:0 0 var(--sidebar-w); position:sticky; top:0; align-self:flex-start; height:100vh; overflow-y:auto; background:color-mix(in oklch,var(--muted) 55%,var(--background)); border-right:1px solid var(--border); padding:26px 18px; }
+  nav.sidebar .brand { font-family:"Manrope",sans-serif; font-weight:800; font-size:15px; margin:0 0 4px; color:var(--foreground); }
+  nav.sidebar .brand small { display:block; font-weight:600; font-size:11.5px; color:var(--muted-foreground); margin-top:3px; }
+  nav.sidebar h2 { font-size:11.5px; text-transform:uppercase; letter-spacing:.09em; color:var(--muted-foreground); margin:22px 0 8px; }
+  nav.sidebar a { display:block; padding:5px 11px; margin:2px 0; border-radius:8px; color:var(--muted-foreground); text-decoration:none; font-size:13.5px; transition:background .15s,color .15s; }
+  nav.sidebar a:hover { background:var(--brand-soft); color:var(--brand); }
+  nav.sidebar a.sub { padding-left:22px; font-size:12.5px; }
+  main { flex:1 1 auto; max-width:1060px; margin:0 auto; padding:42px 52px 90px; min-width:0; }
+  h1 { font-family:"Manrope",sans-serif; font-size:30px; line-height:1.22; margin:0 0 10px; letter-spacing:-.01em; }
+  h2 { font-family:"Manrope",sans-serif; font-size:22px; margin:50px 0 14px; padding-bottom:9px; border-bottom:1px solid var(--border); scroll-margin-top:20px; }
+  h3 { font-size:17px; margin:28px 0 10px; scroll-margin-top:20px; }
+  h4 { font-size:14.5px; margin:18px 0 8px; color:var(--foreground); }
+  p { margin:10px 0; }
+  a { color:var(--link); text-decoration:none; } a:hover { text-decoration:underline; }
+  ul,ol { margin:10px 0; padding-left:24px; } li { margin:4px 0; }
+  strong { color:var(--foreground); }
+  .lead { background:var(--brand-soft); border-left:4px solid var(--brand); padding:13px 18px; border-radius:var(--radius); font-size:15px; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:11.5px; font-weight:600; line-height:1.5; border:1px solid transparent; }
+  .pill.ok    { background:var(--ok-soft);    color:var(--ok);    border-color:color-mix(in oklch,var(--ok) 35%,transparent); }
+  .pill.bad   { background:var(--bad-soft);   color:var(--bad);   border-color:color-mix(in oklch,var(--bad) 35%,transparent); }
+  .pill.warn  { background:var(--warn-soft);  color:var(--warn);  border-color:color-mix(in oklch,var(--warn) 38%,transparent); }
+  .pill.brand { background:var(--brand-soft); color:var(--brand); border-color:color-mix(in oklch,var(--brand) 38%,transparent); }
+  .pill.muted { background:var(--muted); color:var(--muted-foreground); border-color:var(--border); }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13.5px; }
+  th,td { border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top; }
+  th { background:var(--muted); font-weight:700; }
+  tbody tr:nth-child(even) { background:color-mix(in oklch,var(--muted) 40%,var(--background)); }
+  td code,p code,li code { background:var(--code-bg); border:1px solid var(--border); border-radius:4px; padding:1px 5px; font-size:12px; font-family:ui-monospace,"Cascadia Code",Consolas,monospace; }
+  .callout { border-radius:var(--radius); padding:13px 18px; margin:16px 0; font-size:14px; border:1px solid var(--border); }
+  .callout.note { background:var(--brand-soft); border-color:color-mix(in oklch,var(--brand) 35%,var(--border)); }
+  .callout.warn { background:var(--bad-soft);  border-color:color-mix(in oklch,var(--bad) 35%,var(--border)); }
+  .callout.ok   { background:var(--ok-soft);   border-color:color-mix(in oklch,var(--ok) 35%,var(--border)); }
+  .callout.tip  { background:var(--warn-soft); border-color:color-mix(in oklch,var(--warn) 38%,var(--border)); }
+  figure.diagram { margin:22px 0; }
+  figure.diagram .svgwrap { border:1px solid var(--border); border-radius:var(--radius); background:var(--card); padding:12px; overflow-x:auto; }
+  figure.diagram svg { width:100%; height:auto; display:block; }
+  figure.diagram figcaption { margin-top:8px; font-size:13px; color:var(--muted-foreground); }
+  svg .box      { fill:var(--card); stroke:var(--border); stroke-width:1.5; }
+  svg .box-muted{ fill:var(--muted); stroke:var(--muted-foreground); stroke-width:1.4; }
+  svg .box-ok   { fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.8; }
+  svg .box-warn { fill:var(--warn-soft); stroke:var(--warn); stroke-width:1.8; }
+  svg .box-brand{ fill:var(--brand-soft); stroke:var(--brand); stroke-width:2; }
+  svg .box-bad  { fill:var(--bad-soft); stroke:var(--bad); stroke-width:1.8; }
+  svg .t  { fill:var(--foreground); font-family:"Inter",sans-serif; }
+  svg .tm { fill:var(--muted-foreground); font-family:"Inter",sans-serif; }
+  svg .tb { fill:var(--brand); font-family:"Inter",sans-serif; font-weight:700; }
+  svg .tok{ fill:var(--ok); font-family:"Inter",sans-serif; font-weight:700; }
+  svg .tw { fill:var(--warn); font-family:"Inter",sans-serif; font-weight:700; }
+  svg .te { fill:var(--bad); font-family:"Inter",sans-serif; font-weight:700; }
+  svg .ln { stroke:var(--muted-foreground); stroke-width:1.5; fill:none; }
+  svg .lnb{ stroke:var(--brand); stroke-width:1.8; fill:none; }
+  svg .lno{ stroke:var(--ok); stroke-width:1.8; fill:none; }
+  svg .lnw{ stroke:var(--warn); stroke-width:1.6; fill:none; }
+  svg .ln-d{ stroke:var(--muted-foreground); stroke-width:1.3; stroke-dasharray:5 4; fill:none; }
+  svg .mono{ font-family:ui-monospace,Consolas,monospace; }
+  .step-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin:18px 0; }
+  .step-card { border:1px solid var(--border); border-radius:var(--radius); padding:16px; background:var(--card); }
+  .step-card .num { font-family:"Manrope",sans-serif; font-weight:800; font-size:22px; color:var(--brand); }
+  .step-card h4 { margin:6px 0 8px; font-size:14px; }
+  .step-card p { margin:0; font-size:13px; color:var(--muted-foreground); }
+  .conflict-row-a { background:color-mix(in oklch,oklch(0.828 0.189 84.429) 12%,var(--card)) !important; }
+  .conflict-row-ac { background:color-mix(in oklch,var(--warn) 14%,var(--card)) !important; }
+  .conflict-row-abc { background:color-mix(in oklch,var(--bad) 10%,var(--card)) !important; }
+  footer.pageinfo { margin-top:60px; padding:16px 20px; border-top:1px solid var(--border); background:color-mix(in oklch,var(--muted) 50%,var(--background)); border-radius:var(--radius); font-size:13px; color:var(--muted-foreground); }
+  @media(max-width:900px){ nav.sidebar{position:static;width:100%;flex-basis:auto;height:auto;border-right:none;border-bottom:1px solid var(--border);} .wrap{flex-direction:column;} main{padding:26px 18px 60px;} h1{font-size:24px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="sidebar">
+  <p class="brand">System Overview<small>hangocthanh.io.vn · 2026-06-20</small></p>
+  <h2>Kiến trúc</h2>
+  <a href="#overview">1. Tổng quan</a>
+  <a href="#repos">2. Các repo</a>
+  <a class="sub" href="#repo-dashboard">shadcnAdminCustom</a>
+  <a class="sub" href="#repo-deploy">deployHeadscale</a>
+  <a class="sub" href="#repo-headscale">headscale fork</a>
+  <a class="sub" href="#repo-client">tailscale_mod</a>
+  <h2>Data Flow</h2>
+  <a href="#flow-derpmap">DERPMap flow</a>
+  <a href="#flow-latency">Latency flow</a>
+  <a href="#flow-probe">Health probe</a>
+  <h2>3 Features mới</h2>
+  <a href="#feat-a">Feature A — Maintenance</a>
+  <a href="#feat-c">Feature C — Firewall</a>
+  <a href="#feat-b">Feature B — Headscale patch</a>
+  <h2>Phân tích</h2>
+  <a href="#conflicts">Conflict map</a>
+  <a href="#warnings">Vấn đề phát hiện ⚠️</a>
+  <a href="#order">Thứ tự triển khai</a>
+  <a href="#envvars">Env variables</a>
+</nav>
+
+<main>
+  <h1>Tổng quan kiến trúc hệ thống</h1>
+  <p class="lead">
+    Tài liệu review toàn bộ hệ thống VPN self-hosted <strong>hangocthanh.io.vn</strong> —
+    4 repo, 10+ services Docker, data flow giữa các thành phần, và kế hoạch 3 tính năng
+    force-routing DERP. Mục đích: đảm bảo không đụng chân trước khi implement.
+    <br><br>
+    Source: <a href="system-overview.md">system-overview.md</a> ·
+    <span class="pill muted">v1.0</span> <span class="pill muted">2026-06-20</span> ·
+    <span class="pill brand">Pre-implementation review</span>
+  </p>
+
+  <!-- ===== SECTION 1: OVERVIEW DIAGRAM ===== -->
+  <h2 id="overview">1. Sơ đồ tổng thể</h2>
+
+  <figure class="diagram">
+    <div class="svgwrap">
+    <svg viewBox="0 0 960 740" role="img" aria-label="Tổng quan kiến trúc hệ thống">
+      <defs>
+        <marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--muted-foreground)"/></marker>
+        <marker id="ao" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--ok)"/></marker>
+        <marker id="ab" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--brand)"/></marker>
+        <marker id="aw" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--warn)"/></marker>
+      </defs>
+
+      <!-- ===== GITHUB REPOS ROW ===== -->
+      <text class="tm" x="480" y="18" text-anchor="middle" font-size="11" font-weight="700" letter-spacing=".08em">GITHUB REPOS</text>
+      <rect class="box-brand" x="10"  y="24" width="210" height="54" rx="10"/>
+      <text class="tb" x="115" y="46" text-anchor="middle" font-size="13" font-weight="700">tailscale_mod</text>
+      <text class="tm" x="115" y="62" text-anchor="middle" font-size="11">client fork · v1.98.4 · CI ✓</text>
+      <text class="tok" x="115" y="73" text-anchor="middle" font-size="10">39 custom commits</text>
+
+      <rect class="box-warn" x="232" y="24" width="210" height="54" rx="10"/>
+      <text class="tw" x="337" y="43" text-anchor="middle" font-size="13" font-weight="700">headscale fork ⚠</text>
+      <text class="tm" x="337" y="59" text-anchor="middle" font-size="11">latest main (33a65052)</text>
+      <text class="te" x="337" y="72" text-anchor="middle" font-size="10">Mismatch vs deployed 0.27.1</text>
+
+      <rect class="box-ok" x="454" y="24" width="210" height="54" rx="10"/>
+      <text class="t" x="559" y="44" text-anchor="middle" font-size="13" font-weight="700">shadcnAdminCustom</text>
+      <text class="tm" x="559" y="60" text-anchor="middle" font-size="11">branch: re-probe-health</text>
+      <text class="tw" x="559" y="72" text-anchor="middle" font-size="10">1 uncommitted file</text>
+
+      <rect class="box-muted" x="676" y="24" width="210" height="54" rx="10"/>
+      <text class="t" x="781" y="44" text-anchor="middle" font-size="13" font-weight="700">deployHeadscale</text>
+      <text class="tm" x="781" y="60" text-anchor="middle" font-size="11">branch: docs/derp-pure</text>
+      <text class="tw" x="781" y="72" text-anchor="middle" font-size="10">docker-compose uncommitted</text>
+
+      <!-- ===== VPN2 CONTROL PLANE ===== -->
+      <rect class="box-muted" x="10" y="106" width="940" height="288" rx="12"/>
+      <text class="t" x="480" y="126" text-anchor="middle" font-size="14" font-weight="700">VPN2 — 165.22.12.169 · vpn2.hangocthanh.io.vn — Control Plane</text>
+
+      <!-- Caddy -->
+      <rect class="box-brand" x="28" y="136" width="900" height="44" rx="8"/>
+      <text class="tb" x="60" y="153" font-size="12" font-weight="700">Caddy :443</text>
+      <text class="tm mono" x="240" y="153" font-size="11">/oauth2/*→oauth2-proxy</text>
+      <text class="tm mono" x="430" y="153" font-size="11">/admin*→headplane</text>
+      <text class="tm mono" x="590" y="153" font-size="11">/app/*→derp-backend</text>
+      <text class="tm mono" x="755" y="153" font-size="11">/*→headscale</text>
+      <text class="tm mono" x="240" y="170" font-size="11">/stats* /derp*→node-dedup</text>
+      <text class="tm mono" x="430" y="170" font-size="11">(OAuth2 gated)</text>
+      <text class="tm mono" x="590" y="170" font-size="11">(strip /app)</text>
+      <text class="tm mono" x="755" y="170" font-size="11">(control plane API)</text>
+
+      <!-- headscale -->
+      <rect class="box" x="28" y="194" width="200" height="90" rx="8"/>
+      <text class="t" x="128" y="215" text-anchor="middle" font-size="13" font-weight="700">headscale :8080</text>
+      <text class="tm" x="128" y="232" text-anchor="middle" font-size="11">v0.27.1 binary</text>
+      <text class="tm" x="128" y="248" text-anchor="middle" font-size="11">DERP embedded region 999</text>
+      <text class="tm" x="128" y="264" text-anchor="middle" font-size="11">STUN :3478 public</text>
+      <text class="tm" x="128" y="278" text-anchor="middle" font-size="11">polls /derpmap.json mỗi 10s</text>
+
+      <!-- derp-backend -->
+      <rect class="box-ok" x="242" y="194" width="220" height="90" rx="8"/>
+      <text class="t" x="352" y="215" text-anchor="middle" font-size="13" font-weight="700">derp-backend :8787</text>
+      <text class="tm" x="352" y="232" text-anchor="middle" font-size="11">Fastify 5 + Drizzle + Neon</text>
+      <text class="tok" x="352" y="248" text-anchor="middle" font-size="11">GET /derpmap.json (public)</text>
+      <text class="tm" x="352" y="264" text-anchor="middle" font-size="11">CRUD /api/derp/*</text>
+      <text class="tm" x="352" y="278" text-anchor="middle" font-size="11">proxy /api/latency → node-dedup</text>
+
+      <!-- node-dedup -->
+      <rect class="box" x="476" y="194" width="200" height="90" rx="8"/>
+      <text class="t" x="576" y="215" text-anchor="middle" font-size="13" font-weight="700">node-dedup :8090</text>
+      <text class="tm" x="576" y="232" text-anchor="middle" font-size="11">Python · SQLite</text>
+      <text class="tm" x="576" y="248" text-anchor="middle" font-size="11">dedup devices by hostname</text>
+      <text class="tm" x="576" y="264" text-anchor="middle" font-size="11">/metrics/latency</text>
+      <text class="tok" x="576" y="278" text-anchor="middle" font-size="11">← metrics-report.ps1 (tailnet)</text>
+
+      <!-- tailscale + support -->
+      <rect class="box" x="690" y="194" width="248" height="42" rx="8"/>
+      <text class="t" x="814" y="213" text-anchor="middle" font-size="12" font-weight="700">tailscale sidecar "collector"</text>
+      <text class="tm" x="814" y="228" text-anchor="middle" font-size="11">ts_sock shared → node-dedup</text>
+      <rect class="box" x="690" y="246" width="120" height="38" rx="8"/>
+      <text class="t" x="750" y="262" text-anchor="middle" font-size="11" font-weight="700">headplane :3000</text>
+      <text class="tm" x="750" y="276" text-anchor="middle" font-size="11">admin UI OIDC</text>
+      <rect class="box" x="820" y="246" width="118" height="38" rx="8"/>
+      <text class="t" x="879" y="262" text-anchor="middle" font-size="11" font-weight="700">oauth2-proxy</text>
+      <text class="tm" x="879" y="276" text-anchor="middle" font-size="11">Google SSO :4180</text>
+
+      <!-- arrows inside vpn2 -->
+      <line class="ln" x1="228" y1="239" x2="242" y2="239" marker-end="url(#a)"/>
+      <text class="tm" x="233" y="233" text-anchor="middle" font-size="9">poll 10s</text>
+      <line class="ln" x1="462" y1="253" x2="476" y2="253" marker-end="url(#a)"/>
+      <text class="tm" x="467" y="247" text-anchor="middle" font-size="9">proxy</text>
+
+      <!-- ===== DERP SERVERS ===== -->
+      <rect class="box-ok" x="10" y="416" width="196" height="86" rx="10"/>
+      <text class="t" x="108" y="437" text-anchor="middle" font-size="13" font-weight="700">VPN3 · region 1000</text>
+      <text class="tm" x="108" y="453" text-anchor="middle" font-size="11">64.176.23.196</text>
+      <text class="tm" x="108" y="468" text-anchor="middle" font-size="11">derper :443 · STUN :3478</text>
+      <text class="tm" x="108" y="483" text-anchor="middle" font-size="11">tailscale · ping-reporter</text>
+      <text class="tok" x="108" y="496" text-anchor="middle" font-size="10">Ubuntu 24.04 · 2026-06-19</text>
+
+      <rect class="box-ok" x="218" y="416" width="196" height="86" rx="10"/>
+      <text class="t" x="316" y="437" text-anchor="middle" font-size="13" font-weight="700">VPN4 · region 1001</text>
+      <text class="tm" x="316" y="453" text-anchor="middle" font-size="11">149.104.66.174</text>
+      <text class="tm" x="316" y="468" text-anchor="middle" font-size="11">derper :443 · STUN :3478</text>
+      <text class="tm" x="316" y="483" text-anchor="middle" font-size="11">tailscale · ping-reporter</text>
+
+      <rect class="box-warn" x="426" y="416" width="196" height="86" rx="10"/>
+      <text class="t" x="524" y="437" text-anchor="middle" font-size="13" font-weight="700">VPN5 · region 1002</text>
+      <text class="tm" x="524" y="453" text-anchor="middle" font-size="11">204.199.161.89</text>
+      <text class="tm" x="524" y="468" text-anchor="middle" font-size="11">WIP — manual dispatch</text>
+      <text class="tw" x="524" y="484" text-anchor="middle" font-size="11">⚠ không trong scope</text>
+
+      <rect class="box-brand" x="634" y="416" width="316" height="86" rx="10"/>
+      <text class="tb" x="792" y="437" text-anchor="middle" font-size="13" font-weight="700">VPN6 · region 1003 · claude.hangocthanh.io.vn</text>
+      <text class="tm" x="792" y="453" text-anchor="middle" font-size="11">45.119.87.220 · memory-stack co-host</text>
+      <text class="tm" x="792" y="468" text-anchor="middle" font-size="11">sslh :443 → SNI routing: vpn6.*→derper:8444 · claude.*→Caddy</text>
+      <text class="tm" x="792" y="484" text-anchor="middle" font-size="11">STUN :3478 · tailscale · ping-reporter · Caddy (other apps)</text>
+
+      <!-- arrows vpn2→derp servers -->
+      <line class="ln-d" x1="352" y1="284" x2="108" y2="416" marker-end="url(#a)"/>
+      <line class="ln-d" x1="352" y1="284" x2="316" y2="416" marker-end="url(#a)"/>
+      <line class="ln-d" x1="352" y1="284" x2="792" y2="416" marker-end="url(#a)"/>
+      <text class="tm" x="220" y="355" font-size="10" text-anchor="middle">DERPMap → headscale → MapResponse</text>
+
+      <!-- ===== CLIENTS ===== -->
+      <rect class="box-brand" x="10" y="530" width="940" height="88" rx="10"/>
+      <text class="tb" x="480" y="552" text-anchor="middle" font-size="14" font-weight="700">Clients — Windows Portable (tailscale_mod v1.98.4)</text>
+      <text class="tm" x="240" y="572" text-anchor="middle" font-size="12">TS_DEBUG_ALWAYS_USE_DERP=1 · TS_DERP_KEEPALIVE_SECS=25</text>
+      <text class="tm" x="720" y="572" text-anchor="middle" font-size="12">proxy.conf (HTTP/SOCKS5) · unattended login headscale</text>
+      <text class="tm" x="480" y="590" text-anchor="middle" font-size="11">DERP detect: DERPMap → HTTPS probe /derp/probe → STUN RTT → score=RTT×priority_weight → home DERP</text>
+      <text class="tok" x="480" y="607" text-anchor="middle" font-size="11">runDerpFastPing (custom): dead node ≤5s · metrics-report.ps1 → node-dedup (RTT data)</text>
+
+      <!-- clients → vpn2 (control) -->
+      <line class="lnb" x1="400" y1="530" x2="240" y2="394" marker-end="url(#ab)"/>
+      <text class="tb" x="290" y="468" font-size="10">HTTPS MapResponse</text>
+
+      <!-- clients → DERP relay -->
+      <line class="lno" x1="480" y1="530" x2="480" y2="502" marker-end="url(#ao)"/>
+      <text class="tok" x="430" y="522" font-size="10">DERP relay TCP/443</text>
+
+      <!-- metrics flow -->
+      <line class="lnw" x1="700" y1="530" x2="576" y2="394" marker-end="url(#aw)"/>
+      <text class="tw" x="700" y="470" font-size="10">metrics-report.ps1</text>
+
+      <!-- ===== NEON POSTGRES ===== -->
+      <rect class="box" x="10" y="640" width="200" height="52" rx="10"/>
+      <text class="t" x="110" y="662" text-anchor="middle" font-size="13" font-weight="700">Neon Postgres (cloud)</text>
+      <text class="tm" x="110" y="678" text-anchor="middle" font-size="11">derp_servers, users, sessions</text>
+      <line class="ln" x1="242" y1="240" x2="110" y2="640" marker-end="url(#a)"/>
+    </svg>
+    </div>
+    <figcaption>Sơ đồ toàn hệ thống. Mũi tên đứt = data push (DERPMap). Vàng = metrics. Xanh = relay traffic. ⚠ = cần chú ý trước khi implement.</figcaption>
+  </figure>
+
+  <!-- ===== SECTION 2: REPOS ===== -->
+  <h2 id="repos">2. Các repo — trạng thái hiện tại</h2>
+
+  <h3 id="repo-dashboard">shadcnAdminCustom — Dashboard + Backend</h3>
+  <table>
+    <tr><th>Branch</th><td><code>re-probe-health</code></td><th>GHCR</th><td><code>ghcr.io/…/derp-backend:latest</code> (39 downloads)</td></tr>
+    <tr><th>Uncommitted</th><td colspan="3"><span class="pill warn">⚠</span> <code>.github/workflows/deploy-derp-dashboard.yml</code> — simplify auto-seed API key → cần commit trước khi branch</td></tr>
+    <tr><th>DB tables</th><td colspan="3"><code>derp_servers</code> · <code>users</code> · <code>sessions</code> · <code>headscale_api_keys</code></td></tr>
+    <tr><th>Region IDs</th><td colspan="3">999 (embedded vpn2) · 1000–1099 (user range, auto-assigned)</td></tr>
+    <tr><th>Stack</th><td colspan="3">Fastify 5 · Drizzle ORM · Neon Postgres · React 19 · Vite 8 · TanStack</td></tr>
+  </table>
+
+  <h3 id="repo-deploy">deployHeadscale — Infrastructure</h3>
+  <table>
+    <tr><th>Branch</th><td><code>docs/derp-pure</code></td><th>Branches</th><td>13 total (main, docs/*, feat/*, fix/*, vpn6-derper-sslh)</td></tr>
+    <tr><th>Uncommitted</th><td colspan="3"><span class="pill warn">⚠</span> <code>docker-compose.yml</code> — đang xóa <code>derp-backend</code> service (tách ra shadcnAdminCustom) → cần commit + merge main trước Feature B</td></tr>
+    <tr><th>SSH Secrets</th><td colspan="3"><span class="pill ok">✓ đã có</span> <code>SSH_HOST</code> · <code>SSH_KEY</code> · <code>SSH_USER</code> · <code>SSH_HOST_VPN3</code> · <code>SSH_HOST_VPN4</code> · <code>SSH_HOST_VPN6</code></td></tr>
+    <tr><th>headscale image</th><td colspan="3"><code>headscale/headscale:0.27.1</code> (upstream official binary)</td></tr>
+  </table>
+
+  <h3 id="repo-headscale">headscale fork <span class="pill warn">⚠ version mismatch</span></h3>
+  <table>
+    <tr><th>URL</th><td colspan="3"><code>github.com/vanbienperu3107/headscale</code></td></tr>
+    <tr><th>HEAD</th><td><code>33a65052</code> (2026-06-21)</td><th>Custom commits</th><td>0 — sync 100% với upstream main</td></tr>
+    <tr><th>⚠ Vấn đề</th><td colspan="3">Fork track <strong>latest main</strong> nhưng deployHeadscale deploy <strong>0.27.1</strong>. Cần checkout tag <code>v0.27.1</code> làm base cho patch, không dùng current main.</td></tr>
+    <tr><th>GHCR image</th><td colspan="3">Chưa có — cần tạo khi implement Feature B</td></tr>
+    <tr><th>Patch point</th><td colspan="3"><code>hscontrol/mapper/builder.go:WithDERPMap()</code> line ~119 · New file: <code>hscontrol/derp/patch.go</code></td></tr>
+  </table>
+
+  <h3 id="repo-client">tailscale_mod — Client fork</h3>
+  <table>
+    <tr><th>Base</th><td>Tailscale v1.98.4</td><th>Custom commits</th><td>39</td></tr>
+    <tr><th>Latest release</th><td><code>v1.98.4-39</code></td><th>CI</th><td><span class="pill ok">✓ green</span></td></tr>
+    <tr><th>Key modifications</th><td colspan="3">Fast dead-node detect ≤5s · ForceReconnect() · Recv timeout 10s · Xóa Tailscale Inc. fallback · proxy.conf · metrics-report.ps1</td></tr>
+    <tr><th>Relevance cho Feature B</th><td colspan="3">Client đã xóa Tailscale fallback → filtered DERPMap sẽ được respect hoàn toàn. Fast reconnect → assignment change có hiệu lực ≤5s.</td></tr>
+  </table>
+
+  <!-- ===== DATA FLOWS ===== -->
+  <h2 id="flow-derpmap">3. DERPMap Flow (global, hiện tại)</h2>
+  <figure class="diagram">
+    <div class="svgwrap">
+    <svg viewBox="0 0 900 130" role="img" aria-label="DERPMap flow">
+      <defs><marker id="af" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--muted-foreground)"/></marker></defs>
+      <rect class="box-brand" x="10" y="30" width="140" height="52" rx="8"/>
+      <text class="tb" x="80" y="53" text-anchor="middle" font-size="12" font-weight="700">Admin UI</text>
+      <text class="tm" x="80" y="69" text-anchor="middle" font-size="11">PATCH priority/enable</text>
+      <line class="ln" x1="150" y1="56" x2="180" y2="56" marker-end="url(#af)"/>
+
+      <rect class="box-ok" x="180" y="30" width="130" height="52" rx="8"/>
+      <text class="t" x="245" y="53" text-anchor="middle" font-size="12" font-weight="700">Neon Postgres</text>
+      <text class="tm" x="245" y="69" text-anchor="middle" font-size="11">derp_servers table</text>
+      <line class="ln" x1="310" y1="56" x2="340" y2="56" marker-end="url(#af)"/>
+
+      <rect class="box-ok" x="340" y="30" width="140" height="52" rx="8"/>
+      <text class="t" x="410" y="48" text-anchor="middle" font-size="12" font-weight="700">/derpmap.json</text>
+      <text class="tm" x="410" y="64" text-anchor="middle" font-size="11">build-derpmap.ts</text>
+      <text class="tok" x="410" y="78" text-anchor="middle" font-size="10">no-cache, always fresh</text>
+      <line class="ln" x1="480" y1="56" x2="510" y2="56" marker-end="url(#af)"/>
+
+      <rect class="box-muted" x="510" y="30" width="130" height="52" rx="8"/>
+      <text class="t" x="575" y="48" text-anchor="middle" font-size="12" font-weight="700">headscale</text>
+      <text class="tm" x="575" y="64" text-anchor="middle" font-size="11">poll ≤10s</text>
+      <text class="tm" x="575" y="78" text-anchor="middle" font-size="11">auto_update_enabled</text>
+      <line class="ln" x1="640" y1="56" x2="670" y2="56" marker-end="url(#af)"/>
+
+      <rect class="box" x="670" y="10" width="100" height="36" rx="8"/>
+      <text class="t" x="720" y="33" text-anchor="middle" font-size="12">Client A</text>
+      <rect class="box" x="670" y="54" width="100" height="36" rx="8"/>
+      <text class="t" x="720" y="77" text-anchor="middle" font-size="12">Client B</text>
+      <rect class="box" x="670" y="98" width="100" height="26" rx="8"/>
+      <text class="t" x="720" y="116" text-anchor="middle" font-size="12">Client C</text>
+      <line class="ln" x1="640" y1="45" x2="670" y2="28" marker-end="url(#af)"/>
+      <line class="ln" x1="640" y1="56" x2="670" y2="72" marker-end="url(#af)"/>
+      <line class="ln" x1="640" y1="67" x2="670" y2="111" marker-end="url(#af)"/>
+
+      <rect class="box-warn" x="780" y="30" width="115" height="52" rx="8"/>
+      <text class="tw" x="838" y="50" text-anchor="middle" font-size="12" font-weight="700">⚠ Giới hạn</text>
+      <text class="tm" x="838" y="66" text-anchor="middle" font-size="11">Tất cả nhận</text>
+      <text class="tm" x="838" y="78" text-anchor="middle" font-size="11">CÙNG map</text>
+
+      <text class="tm" x="450" y="122" text-anchor="middle" font-size="11">Thời gian từ thay đổi đến client: ≤10s · Vấn đề: không per-client → cần 3 features mới</text>
+    </svg>
+    </div>
+    <figcaption>DERPMap flow hiện tại — tất cả clients nhận cùng một map. Ba features mới sẽ giải quyết giới hạn này.</figcaption>
+  </figure>
+
+  <h2 id="flow-latency">Latency Reporting Flow (tailscale_mod → dashboard)</h2>
+  <figure class="diagram">
+    <div class="svgwrap">
+    <svg viewBox="0 0 860 100" role="img" aria-label="Latency flow">
+      <defs><marker id="aw2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--warn)"/></marker></defs>
+      <rect class="box-brand" x="10" y="20" width="160" height="52" rx="8"/>
+      <text class="tb" x="90" y="42" text-anchor="middle" font-size="12">Client (tailscale_mod)</text>
+      <text class="tm" x="90" y="58" text-anchor="middle" font-size="11">metrics-report.ps1 (mỗi 60s)</text>
+      <text class="tok" x="90" y="70" text-anchor="middle" font-size="10">MAC + RTT từng DERP region</text>
+      <line stroke="var(--warn)" stroke-width="1.6" x1="170" y1="46" x2="200" y2="46" marker-end="url(#aw2)"/>
+
+      <rect class="box-muted" x="200" y="20" width="160" height="52" rx="8"/>
+      <text class="t" x="280" y="42" text-anchor="middle" font-size="12">tailnet (ts-forward)</text>
+      <text class="tm" x="280" y="58" text-anchor="middle" font-size="11">socat bridge tailnet→Docker</text>
+      <line stroke="var(--warn)" stroke-width="1.6" x1="360" y1="46" x2="390" y2="46" marker-end="url(#aw2)"/>
+
+      <rect class="box" x="390" y="20" width="160" height="52" rx="8"/>
+      <text class="t" x="470" y="42" text-anchor="middle" font-size="12">node-dedup :8090</text>
+      <text class="tm" x="470" y="58" text-anchor="middle" font-size="11">lưu SQLite /data/devices.db</text>
+      <line stroke="var(--warn)" stroke-width="1.6" x1="550" y1="46" x2="580" y2="46" marker-end="url(#aw2)"/>
+
+      <rect class="box-ok" x="580" y="20" width="150" height="52" rx="8"/>
+      <text class="t" x="655" y="42" text-anchor="middle" font-size="12">derp-backend</text>
+      <text class="tm" x="655" y="58" text-anchor="middle" font-size="11">GET /api/latency proxy</text>
+      <line stroke="var(--warn)" stroke-width="1.6" x1="730" y1="46" x2="760" y2="46" marker-end="url(#aw2)"/>
+
+      <rect class="box-brand" x="760" y="20" width="90" height="52" rx="8"/>
+      <text class="tb" x="805" y="42" text-anchor="middle" font-size="12">Dashboard</text>
+      <text class="tm" x="805" y="58" text-anchor="middle" font-size="11">Feature B UI</text>
+      <text class="tok" x="805" y="70" text-anchor="middle" font-size="10">auto-suggest</text>
+    </svg>
+    </div>
+    <figcaption>Latency data đã sẵn sàng qua <code>/api/latency</code>. Feature B UI dùng endpoint này để auto-suggest DERP assignment tốt nhất.</figcaption>
+  </figure>
+
+  <!-- ===== FEATURES ===== -->
+  <h2 id="feat-a">4.1 Feature A — Maintenance Mode</h2>
+  <div class="callout ok"><strong>Cơ chế:</strong> Thêm <code>maintenance</code> boolean vào <code>derp_servers</code>. Khi bật: <code>RegionScore = 9999</code> trong DERPMap → client không chọn node đó. Node vẫn còn trong map (không bị xóa) nên recovery tự động khi tắt maintenance.</div>
+  <table>
+    <thead><tr><th>File</th><th>Loại</th><th>Nội dung thay đổi</th></tr></thead>
+    <tbody>
+      <tr class="conflict-row-abc"><td><code>server/src/db/schema.ts</code></td><td>Sửa</td><td>Thêm column <code>maintenance BOOLEAN DEFAULT false</code></td></tr>
+      <tr class="conflict-row-abc"><td><code>server/src/db/migrate.ts</code></td><td>Sửa</td><td><code>ALTER TABLE derp_servers ADD COLUMN IF NOT EXISTS maintenance …</code></td></tr>
+      <tr><td><code>server/src/lib/build-derpmap.ts</code></td><td>Sửa</td><td><code>if (row.maintenance) score = 9999</code></td></tr>
+      <tr><td><code>server/src/routes/derp.ts</code></td><td>Sửa</td><td>Handle <code>maintenance</code> field trong PATCH</td></tr>
+      <tr><td><code>src/features/derp/data/schema.ts</code></td><td>Sửa</td><td>Thêm <code>maintenance: boolean</code></td></tr>
+      <tr><td><code>src/features/derp/data/derp-api.ts</code></td><td>Sửa</td><td>Update API calls</td></tr>
+      <tr class="conflict-row-abc"><td><code>src/components/layout/sidebar.tsx</code> (hoặc nav)</td><td>Không đổi</td><td>N/A — không cần route mới</td></tr>
+      <tr><td><code>src/features/derp/components/derp-table.tsx</code></td><td>Sửa</td><td>Badge "Bảo trì" + toggle button</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="feat-c">4.2 Feature C — Firewall Force Routes</h2>
+  <div class="callout tip"><strong>Cơ chế:</strong> Dashboard SSH vào từng DERP server, apply <code>iptables -A DERP-FORCE -s &lt;client_ip&gt; -j DROP</code> trên port 443 + 3478 cho server không được phép. Client probe timeout → loại khỏi pool → chỉ còn server được phép. SSH keys đã có trong GitHub Secrets.</div>
+  <table>
+    <thead><tr><th>File</th><th>Loại</th><th>Nội dung thay đổi</th></tr></thead>
+    <tbody>
+      <tr class="conflict-row-abc"><td><code>server/src/db/schema.ts</code></td><td>Sửa</td><td>Thêm table <code>derp_force_routes</code> + columns SSH cho <code>derp_servers</code></td></tr>
+      <tr class="conflict-row-abc"><td><code>server/src/db/migrate.ts</code></td><td>Sửa</td><td>CREATE TABLE + ALTER TABLE</td></tr>
+      <tr><td><code>server/src/lib/firewall-sync.ts</code></td><td>Tạo mới</td><td>SSH sync logic dùng <code>node-ssh</code></td></tr>
+      <tr><td><code>server/src/routes/force-routes.ts</code></td><td>Tạo mới</td><td>CRUD <code>/api/force-routes/*</code> + <code>/api/force-routes/sync</code></td></tr>
+      <tr class="conflict-row-ac"><td><code>server/src/index.ts</code></td><td>Sửa</td><td>Register force-routes route</td></tr>
+      <tr><td><code>server/package.json</code></td><td>Sửa</td><td>Thêm <code>node-ssh</code> dependency</td></tr>
+      <tr><td><code>src/features/force-routes/</code></td><td>Tạo mới</td><td>Frontend: table IP→Region, Sync button</td></tr>
+      <tr><td><code>src/routes/_authenticated/force-routes/</code></td><td>Tạo mới</td><td>Route page</td></tr>
+      <tr class="conflict-row-abc"><td>Sidebar navigation</td><td>Sửa</td><td>Thêm link "Force Routes"</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Env mới cần thêm:</strong> <code>DERP_SSH_PRIVATE_KEY</code> (base64 RSA key riêng cho derp-backend → DERP servers, không dùng chung key CI).</p>
+
+  <h2 id="feat-b">4.3 Feature B — Per-node DERPMap (headscale patch)</h2>
+  <div class="callout note"><strong>Cơ chế:</strong> Patch <code>hscontrol/mapper/builder.go:WithDERPMap()</code> để trước khi set <code>b.resp.DERPMap</code>, gọi <code>patchDERPMap(nodeKey, fullMap)</code>. Hàm này query <code>GET /api/internal/derp-map/:nodeKey</code> (500ms timeout, fallback về full map) → nếu có assignment thì trả về filtered map chỉ chứa region được phân công.</div>
+  <table>
+    <thead><tr><th>Repo</th><th>File</th><th>Loại</th><th>Nội dung</th></tr></thead>
+    <tbody>
+      <tr><td>shadcnAdminCustom</td><td><code>server/src/db/schema.ts</code></td><td>Sửa</td><td>Thêm table <code>derp_node_assignments</code></td></tr>
+      <tr><td>shadcnAdminCustom</td><td><code>server/src/db/migrate.ts</code></td><td>Sửa</td><td>CREATE TABLE</td></tr>
+      <tr><td>shadcnAdminCustom</td><td><code>server/src/routes/node-assignments.ts</code></td><td>Tạo mới</td><td>CRUD + <code>/api/internal/derp-map/:nodeKey</code></td></tr>
+      <tr><td>shadcnAdminCustom</td><td><code>server/src/index.ts</code></td><td>Sửa</td><td>Register route</td></tr>
+      <tr><td>shadcnAdminCustom</td><td><code>src/features/node-assignments/</code></td><td>Tạo mới</td><td>Frontend: assign node + latency column</td></tr>
+      <tr><td>shadcnAdminCustom</td><td>Sidebar</td><td>Sửa</td><td>Thêm link "Node Assignments"</td></tr>
+      <tr><td><strong>headscale</strong></td><td><code>hscontrol/derp/patch.go</code></td><td>Tạo mới</td><td><code>patchDERPMap()</code> + HTTP client + cache</td></tr>
+      <tr><td><strong>headscale</strong></td><td><code>hscontrol/mapper/builder.go</code></td><td>Sửa</td><td>Inject <code>patchDERPMap()</code> vào <code>WithDERPMap()</code></td></tr>
+      <tr><td><strong>headscale</strong></td><td><code>hscontrol/types/config.go</code></td><td>Sửa</td><td>Thêm struct <code>DERPDashboard{URL,Secret,TimeoutMs,Enabled}</code></td></tr>
+      <tr><td><strong>headscale</strong></td><td><code>hscontrol/config/config.go</code></td><td>Sửa</td><td>Bind <code>derp.dashboard.*</code></td></tr>
+      <tr><td><strong>headscale</strong></td><td><code>.github/workflows/build-custom.yml</code></td><td>Tạo mới</td><td>Build + push <code>ghcr.io/…/headscale:0.27.1-pernode</code></td></tr>
+      <tr><td>deployHeadscale</td><td><code>docker-compose.yml</code></td><td>Sửa</td><td>Đổi image + thêm env vars</td></tr>
+      <tr><td>deployHeadscale</td><td><code>config/config.yaml</code></td><td>Sửa</td><td>Thêm <code>derp.dashboard.*</code></td></tr>
+    </tbody>
+  </table>
+
+  <!-- ===== CONFLICTS ===== -->
+  <h2 id="conflicts">5. Bản đồ conflict</h2>
+  <table>
+    <thead><tr><th>File</th><th>Feature A</th><th>Feature C</th><th>Feature B</th><th>Mức conflict</th></tr></thead>
+    <tbody>
+      <tr class="conflict-row-abc"><td><code>server/src/db/schema.ts</code></td><td>✓</td><td>✓</td><td>✓</td><td><span class="pill bad">HIGH — 3 features</span></td></tr>
+      <tr class="conflict-row-abc"><td><code>server/src/db/migrate.ts</code></td><td>✓</td><td>✓</td><td>✓</td><td><span class="pill bad">HIGH — 3 features</span></td></tr>
+      <tr class="conflict-row-ac"><td><code>server/src/index.ts</code></td><td></td><td>✓</td><td>✓</td><td><span class="pill warn">MED — 2 features</span></td></tr>
+      <tr class="conflict-row-abc"><td>Sidebar navigation</td><td></td><td>✓</td><td>✓</td><td><span class="pill warn">MED — 2 features</span></td></tr>
+      <tr><td><code>build-derpmap.ts</code>, <code>routes/derp.ts</code></td><td>✓</td><td></td><td></td><td><span class="pill ok">LOW — A only</span></td></tr>
+      <tr><td><code>firewall-sync.ts</code>, <code>force-routes.ts</code></td><td></td><td>✓</td><td></td><td><span class="pill ok">LOW — C only</span></td></tr>
+      <tr><td>headscale Go files</td><td></td><td></td><td>✓</td><td><span class="pill ok">LOW — B only</span></td></tr>
+    </tbody>
+  </table>
+  <div class="callout note"><strong>Giải pháp conflict:</strong> Implement theo thứ tự <strong>A → C → B</strong>. Mỗi branch rebase lên merge trước đó. Không implement song song trên cùng file schema.ts/migrate.ts.</div>
+
+  <!-- ===== WARNINGS ===== -->
+  <h2 id="warnings">6. Vấn đề phát hiện ⚠️</h2>
+
+  <h3>6.1 Headscale version mismatch — CẦN QUYẾT ĐỊNH</h3>
+  <table>
+    <tr><th>Deployed (deployHeadscale)</th><td><code>headscale/headscale:0.27.1</code> — upstream official binary</td></tr>
+    <tr><th>headscale fork (GitHub)</th><td>Tracking <strong>latest upstream main</strong> (<code>33a65052</code>, 2026-06-21) — xa hơn nhiều so với 0.27.1</td></tr>
+    <tr><th>Rủi ro</th><td>Patch latest main nhưng config format có thể thay đổi vs 0.27.1 → vỡ <code>config.yaml</code></td></tr>
+    <tr><th>Khuyến nghị</th><td><span class="pill ok">Option 1 — an toàn:</span> Checkout tag <code>v0.27.1</code> trong fork, tạo branch <code>feat/per-node-derpmap</code> từ đó. Build image <code>0.27.1-pernode</code>. Sau khi ổn định mới xem xét upgrade.</td></tr>
+  </table>
+
+  <h3>6.2 Uncommitted changes — cần dọn trước khi implement</h3>
+  <table>
+    <thead><tr><th>Repo</th><th>File</th><th>Nội dung</th><th>Hành động</th></tr></thead>
+    <tbody>
+      <tr><td>shadcnAdminCustom</td><td><code>.github/workflows/deploy-derp-dashboard.yml</code></td><td>Simplify auto-seed API key logic</td><td>Commit + push <code>re-probe-health</code></td></tr>
+      <tr><td>deployHeadscale</td><td><code>docker-compose.yml</code></td><td>Xóa <code>derp-backend</code> service (tách ra shadcnAdminCustom)</td><td>Commit + merge vào <code>main</code> trước Feature B</td></tr>
+    </tbody>
+  </table>
+
+  <h3>6.3 SSH keys đã có — Feature C tận dụng được</h3>
+  <div class="callout ok">GitHub Secrets của deployHeadscale đã có <code>SSH_HOST_VPN3</code>, <code>SSH_HOST_VPN6</code>, <code>SSH_KEY</code>, <code>SSH_USER</code>. Feature C cần SSH key riêng cho <em>runtime</em> (derp-backend container → DERP servers). Tạo key pair mới, thêm public key vào authorized_keys trên vpn3/vpn6, lưu private key vào GitHub Secret <code>DERP_SSH_PRIVATE_KEY</code>.</div>
+
+  <h3>6.4 /api/latency đã sẵn sàng cho Feature B UI</h3>
+  <div class="callout ok"><code>GET /api/latency</code> proxy đến <code>node-dedup:8090/metrics/latency</code> trả về RTT matrix từ <code>metrics-report.ps1</code> của tailscale_mod. Feature B UI <strong>không cần thêm API mới</strong> cho data latency — chỉ cần đọc endpoint đã có.</div>
+
+  <!-- ===== ORDER ===== -->
+  <h2 id="order">7. Thứ tự triển khai an toàn</h2>
+  <div class="step-grid">
+    <div class="step-card">
+      <div class="num">0</div>
+      <h4>Dọn dẹp uncommitted</h4>
+      <p>Commit workflow file trong shadcnAdminCustom. Commit + merge docker-compose trong deployHeadscale về main. Không bắt đầu feature nào trước bước này.</p>
+    </div>
+    <div class="step-card">
+      <div class="num">A</div>
+      <h4>Maintenance Mode</h4>
+      <p>Branch từ <code>re-probe-health</code>. 7 files, không cần route mới. Merge trước, C và B rebase lên sau.</p>
+    </div>
+    <div class="step-card">
+      <div class="num">C</div>
+      <h4>Firewall Force Routes</h4>
+      <p>Branch từ sau A merge. Thêm <code>node-ssh</code>, tạo SSH key pair mới. Không chạm headscale.</p>
+    </div>
+    <div class="step-card">
+      <div class="num">B-prep</div>
+      <h4>headscale fork patch</h4>
+      <p>Checkout <code>v0.27.1</code> tag trong fork. Patch 4 Go files. Build + push GHCR image. Song song với C.</p>
+    </div>
+    <div class="step-card">
+      <div class="num">B</div>
+      <h4>Node Assignments UI</h4>
+      <p>Branch từ sau C merge. Thêm DB table, API routes, frontend. Update deployHeadscale để dùng image mới.</p>
+    </div>
+  </div>
+
+  <!-- ===== ENV VARS ===== -->
+  <h2 id="envvars">8. Environment variables — bản đồ đầy đủ</h2>
+  <table>
+    <thead><tr><th>Variable</th><th>Service</th><th>Đã có?</th><th>Feature cần</th></tr></thead>
+    <tbody>
+      <tr><td><code>DATABASE_URL</code></td><td>derp-backend</td><td><span class="pill ok">✓</span></td><td>Hiện có</td></tr>
+      <tr><td><code>SESSION_SECRET</code></td><td>derp-backend</td><td><span class="pill ok">✓</span></td><td>Hiện có</td></tr>
+      <tr><td><code>HEADSCALE_API_URL</code></td><td>derp-backend</td><td><span class="pill ok">✓</span></td><td>Hiện có</td></tr>
+      <tr><td><code>NODEDEDUP_URL</code></td><td>derp-backend</td><td><span class="pill ok">✓</span></td><td>Hiện có</td></tr>
+      <tr><td><code>SSH_HOST</code>, <code>SSH_KEY</code>, <code>SSH_HOST_VPN3</code>…</td><td>CI/CD (deploy workflow)</td><td><span class="pill ok">✓</span></td><td>CI only, không dùng cho runtime</td></tr>
+      <tr><td><code>DERP_SSH_PRIVATE_KEY</code></td><td>derp-backend (runtime)</td><td><span class="pill bad">✗ MỚI</span></td><td>Feature C</td></tr>
+      <tr><td><code>HEADSCALE_DASHBOARD_SECRET</code></td><td>headscale + derp-backend</td><td><span class="pill bad">✗ MỚI</span></td><td>Feature B</td></tr>
+      <tr><td><code>TS_DERP_KEEPALIVE_SECS</code></td><td>client (tailscale_mod)</td><td><span class="pill ok">✓</span></td><td>start-tailscale.bat</td></tr>
+    </tbody>
+  </table>
+
+  <footer class="pageinfo">
+    <strong>Tài liệu review pre-implementation</strong> · 2026-06-20 ·
+    Source: <a href="system-overview.md">system-overview.md</a> ·
+    Liên quan: <a href="derp-client-detection-force.html">derp-client-detection-force.html</a> ·
+    <a href="derp-management.md">derp-management.md</a>
+  </footer>
+</main>
+</div>
+</body>
+</html>

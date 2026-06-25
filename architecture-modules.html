@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiến trúc hệ thống VPN tự host — Module Map</title>
+<style>
+  :root {
+    --bg: #09090b; --bg2: #18181b; --bg3: #27272a;
+    --border: #3f3f46; --text: #fafafa; --muted: #a1a1aa;
+    --purple: #a855f7; --blue: #3b82f6; --green: #22c55e;
+    --yellow: #eab308; --red: #ef4444; --orange: #f97316;
+    --cyan: #06b6d4; --pink: #ec4899;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui,-apple-system,sans-serif; font-size: 14px; line-height: 1.6; }
+  h1 { font-size: 1.8rem; font-weight: 700; color: var(--purple); }
+  h2 { font-size: 1.2rem; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+  h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 8px; }
+  .page { max-width: 1400px; margin: 0 auto; padding: 32px 20px; }
+  .header { margin-bottom: 40px; }
+  .subtitle { color: var(--muted); margin-top: 6px; font-size: 0.9rem; }
+  /* Module grid */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-bottom: 40px; }
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 20px; position: relative; }
+  .card-accent { border-left: 3px solid var(--purple); }
+  .card-blue  { border-left: 3px solid var(--blue); }
+  .card-green { border-left: 3px solid var(--green); }
+  .card-yellow{ border-left: 3px solid var(--yellow); }
+  .card-red   { border-left: 3px solid var(--red); }
+  .card-cyan  { border-left: 3px solid var(--cyan); }
+  .card-orange{ border-left: 3px solid var(--orange); }
+  .card-pink  { border-left: 3px solid var(--pink); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; margin-bottom: 10px; }
+  .tag-repo   { background: #3f3f46; color: #d4d4d8; }
+  .tag-service{ background: #1e3a5f; color: var(--blue); }
+  .tag-cloud  { background: #1a2e1a; color: var(--green); }
+  .tag-client { background: #2d1a3e; color: var(--purple); }
+  .desc { color: var(--muted); font-size: 0.85rem; margin-bottom: 12px; }
+  .props { display: flex; flex-direction: column; gap: 6px; }
+  .prop { display: flex; gap: 8px; font-size: 0.82rem; }
+  .prop-key { color: var(--muted); min-width: 90px; flex-shrink: 0; }
+  .prop-val { color: var(--text); word-break: break-word; }
+  code { background: var(--bg3); padding: 1px 5px; border-radius: 4px; font-family: monospace; font-size: 0.8rem; color: var(--cyan); }
+
+  /* Flow diagram */
+  .flow { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 40px; }
+  .flow-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .flow-box { padding: 7px 14px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+  .fb-purple { background: #3b0764; border: 1px solid var(--purple); color: var(--purple); }
+  .fb-blue   { background: #1e3a5f; border: 1px solid var(--blue); color: var(--blue); }
+  .fb-green  { background: #14532d; border: 1px solid var(--green); color: var(--green); }
+  .fb-yellow { background: #422006; border: 1px solid var(--yellow); color: var(--yellow); }
+  .fb-red    { background: #450a0a; border: 1px solid var(--red); color: var(--red); }
+  .fb-cyan   { background: #083344; border: 1px solid var(--cyan); color: var(--cyan); }
+  .fb-orange { background: #431407; border: 1px solid var(--orange); color: var(--orange); }
+  .fb-gray   { background: var(--bg3); border: 1px solid var(--border); color: var(--muted); }
+  .arrow { color: var(--muted); font-size: 1.1rem; }
+  .arrow-label { font-size: 0.72rem; color: var(--muted); background: var(--bg); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); white-space: nowrap; }
+
+  /* Section titles */
+  .section { margin-bottom: 36px; }
+  .section-title { font-size: 1.1rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th { background: var(--bg3); color: var(--muted); padding: 8px 12px; text-align: left; font-weight: 600; }
+  td { padding: 8px 12px; border-top: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  tr:hover td { background: #1c1c1f; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .dot-green  { background: var(--green); }
+  .dot-blue   { background: var(--blue); }
+  .dot-yellow { background: var(--yellow); }
+  .dot-red    { background: var(--red); }
+  .dot-purple { background: var(--purple); }
+  .dot-cyan   { background: var(--cyan); }
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="header">
+  <h1>Kiến trúc hệ thống VPN tự host</h1>
+  <p class="subtitle">Module map đầy đủ — thành phần, vai trò, luồng dữ liệu &amp; phụ thuộc</p>
+  <p class="subtitle" style="margin-top:4px;color:#52525b">Cập nhật: 2026-06-21 · Branch: docs/derp-pure</p>
+</div>
+
+<!-- ===== REPO MODULES ===== -->
+<div class="section">
+  <div class="section-title">Các Repository / Module chính</div>
+  <div class="grid">
+
+    <div class="card card-blue">
+      <span class="tag tag-repo">📦 Repo</span>
+      <h2>deployHeadscale</h2>
+      <p class="desc">Stack triển khai toàn bộ vpn2 — docker-compose.yml, Caddyfile, config headscale, CI/CD deploy.</p>
+      <div class="props">
+        <div class="prop"><span class="prop-key">GitHub</span><span class="prop-val">vanbienperu3107/deployHeadscale</span></div>
+        <div class="prop"><span class="prop-key">Branch</span><span class="prop-val">docs/derp-pure</span></div>
+        <div class="prop"><span class="prop-key">VPS</span><span class="prop-val">vpn2 — 165.22.12.169</span></div>
+        <div class="prop"><span class="prop-key">Deploy</span><span class="prop-val">GitHub Actions → appleboy/ssh-action</span></div>
+        <div class="prop"><span class="prop-key">Chứa</span><span class="prop-val">config/, headplane/, node-dedup/, caddy/, oauth2-proxy/, test/</span></div>
+      </div>
+    </div>
+
+    <div class="card card-purple">
+      <span class="tag tag-repo">📦 Repo</span>
+      <h2>shadcnAdminCustom</h2>
+      <p class="desc">Admin dashboard quản lý DERP, node Tailscale, latency. Frontend React/Vite + backend Fastify/Neon Postgres.</p>
+      <div class="props">
+        <div class="prop"><span class="prop-key">GitHub</span><span class="prop-val">vanbienperu3107/shadcnAdminCustom</span></div>
+        <div class="prop"><span class="prop-key">Local</span><span class="prop-val">D:\05. Peru\03.Taile\shadcn-admin</span></div>
+        <div class="prop"><span class="prop-key">Image</span><span class="prop-val">ghcr.io/vanbienperu3107/derp-backend:latest</span></div>
+        <div class="prop"><span class="prop-key">Deploy</span><span class="prop-val">Build CI → GHCR → compose pull (vpn2)</span></div>
+        <div class="prop"><span class="prop-key">Port</span><span class="prop-val">8787 (internal), /app/* (public qua Caddy)</span></div>
+      </div>
+    </div>
+
+    <div class="card card-green">
+      <span class="tag tag-repo">📦 Repo (fork)</span>
+      <h2>headscale (fork)</h2>
+      <p class="desc">Fork headscale 0.27.1 với Feature B: per-node DERPMap override. Patch thêm derp/patch.go + mapper/builder.go.</p>
+      <div class="props">
+        <div class="prop"><span class="prop-key">GitHub</span><span class="prop-val">vanbienperu3107/headscale</span></div>
+        <div class="prop"><span class="prop-key">Branch</span><span class="prop-val">feat/pernode-derpmap</span></div>
+        <div class="prop"><span class="prop-key">Image</span><span class="prop-val">ghcr.io/vanbienperu3107/headscale:0.27.1-pernode</span></div>
+        <div class="prop"><span class="prop-key">CI</span><span class="prop-val">Tests + Build (push image khi pass)</span></div>
+      </div>
+    </div>
+
+    <div class="card card-yellow">
+      <span class="tag tag-repo">📦 Repo (fork)</span>
+      <h2>tailscale_mod → client_pc_proxy</h2>
+      <p class="desc">Fork Tailscale v1.98.4 cho Windows. Patch: ping reporter tự báo cáo latency/MAC về collector, hỗ trợ custom DERP. Tên mới: client_pc_proxy.</p>
+      <div class="props">
+        <div class="prop"><span class="prop-key">GitHub</span><span class="prop-val">vanbienperu3107/tailscale_mod</span></div>
+        <div class="prop"><span class="prop-key">Artifacts</span><span class="prop-val">Portable .exe + NSIS installer (Windows amd64)</span></div>
+        <div class="prop"><span class="prop-key">CI</span><span class="prop-val">Build Windows (portable + installer) on push/main</span></div>
+        <div class="prop"><span class="prop-key">Vai trò</span><span class="prop-val">Client chạy trên máy người dùng; kết nối tailnet qua vpn2</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== CONTAINERS VPN2 ===== -->
+<div class="section">
+  <div class="section-title">Containers trên vpn2 (docker-compose)</div>
+  <div style="overflow-x:auto;">
+  <table>
+    <tr>
+      <th>Container</th>
+      <th>Image</th>
+      <th>Port (internal)</th>
+      <th>Vai trò</th>
+      <th>Phụ thuộc</th>
+    </tr>
+    <tr>
+      <td><code>derp-backend</code> <span class="dot dot-purple"></span></td>
+      <td><code>ghcr.io/.../derp-backend:latest</code></td>
+      <td>8787</td>
+      <td>API quản lý DERP node. <code>/derpmap.json</code> chỉ trả active nodes từ Neon Postgres. Dashboard /app/*.  Healthcheck /healthz</td>
+      <td>Neon Postgres (external)</td>
+    </tr>
+    <tr>
+      <td><code>headscale</code> <span class="dot dot-green"></span></td>
+      <td><code>ghcr.io/.../headscale:0.27.1-pernode</code></td>
+      <td>8080, 9090, 50443, 3478/udp</td>
+      <td>Control plane Tailscale. Quản lý node, key, ACL, DNS, DERP map. Fetch <code>/derpmap.json</code> mỗi 10s. Feature B: per-node DERPMap</td>
+      <td>derp-backend (healthy)</td>
+    </tr>
+    <tr>
+      <td><code>headplane</code> <span class="dot dot-blue"></span></td>
+      <td><code>ghcr.io/tale/headplane:0.6.3</code></td>
+      <td>3000</td>
+      <td>Web UI quản lý headscale tại /admin. Đăng nhập Google OIDC. Inject nút DERP Status + Thống kê</td>
+      <td>headscale</td>
+    </tr>
+    <tr>
+      <td><code>headscale-admin</code> <span class="dot dot-cyan"></span></td>
+      <td><code>goodieshq/headscale-admin:v0.27</code></td>
+      <td>80 (internal)</td>
+      <td>UI admin phụ (headscale-admin). Internal only</td>
+      <td>headscale</td>
+    </tr>
+    <tr>
+      <td><code>oauth2-proxy</code> <span class="dot dot-yellow"></span></td>
+      <td><code>quay.io/oauth2-proxy/oauth2-proxy:v7.6.0</code></td>
+      <td>4180</td>
+      <td>SSO gác /stats và /derp-status bằng Google login. forward_auth cho Caddy</td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td><code>caddy</code> <span class="dot dot-blue"></span></td>
+      <td>build local (caddy + replace-response plugin)</td>
+      <td>80, 443</td>
+      <td>Reverse proxy + TLS. Route: /admin→headplane, /app→derp-backend, /stats→node-dedup (SSO), /derp*→headscale (no auth), /derp-status→node-dedup (SSO)</td>
+      <td>headscale, headplane, oauth2-proxy, node-dedup</td>
+    </tr>
+    <tr>
+      <td><code>node-dedup</code> <span class="dot dot-purple"></span></td>
+      <td><code>python:3.12-slim</code></td>
+      <td>8090</td>
+      <td>Dedup Tailscale node trùng hostname. Phục vụ /stats, /metrics/health, /metrics/report. Ping node qua LocalAPI tailscale socket</td>
+      <td>headscale, ts_sock volume</td>
+    </tr>
+    <tr>
+      <td><code>ts-collector</code> <span class="dot dot-green"></span></td>
+      <td><code>tailscale/tailscale:latest</code></td>
+      <td>—</td>
+      <td>Sidecar Tailscale join tailnet với hostname "collector". Cung cấp socket LocalAPI + IP tailnet cho node-dedup ping. Cung cấp netns cho ts-forward</td>
+      <td>headscale, caddy</td>
+    </tr>
+    <tr>
+      <td><code>ts-forward</code> <span class="dot dot-cyan"></span></td>
+      <td><code>alpine/socat:latest</code></td>
+      <td>—</td>
+      <td>Forward TCP 8090 trong netns ts-collector → node-dedup:8090. Cho phép reporter gửi POST /metrics/report tới collector IP tailnet</td>
+      <td>tailscale, node-dedup</td>
+    </tr>
+  </table>
+  </div>
+</div>
+
+<!-- ===== DERP SERVERS ===== -->
+<div class="section">
+  <div class="section-title">DERP Relay Servers (VPS relay)</div>
+  <div class="grid">
+    <div class="card card-blue">
+      <span class="tag tag-service">🌐 DERP Embedded</span>
+      <h2>vpn2 — Region 999</h2>
+      <p class="desc">DERP relay nhúng trong headscale. Tự động thêm vào DERPMap.</p>
+      <div class="props">
+        <div class="prop"><span class="prop-key">IP</span><span class="prop-val">165.22.12.169 (vpn2.hangocthanh.io.vn)</span></div>
+        <div class="prop"><span class="prop-key">Port</span><span class="prop-val">443/TCP (DERP) + 3478/UDP (STUN)</span></div>
+        <div class="prop"><span class="prop-key">Cấu hình</span><span class="prop-val">config.yaml: derp.server.enabled=true</span></div>
+      </div>
+    </div>
+    <div class="card card-green">
+      <span class="tag tag-service">🌐 DERP Relay</span>
+      <h2>vpn3 — Region 1000</h2>
+      <p class="desc">Relay standalone Vietnam (derper binary). Docker Compose riêng. Ping reporter gửi latency về collector.</p>
+      <div class="props">
+        <div class="prop"><span class="prop-key">IP</span><span class="prop-val">64.176.23.196 (vpn3.hangocthanh.io.vn)</span></div>
+        <div class="prop"><span class="prop-key">Deploy</span><span class="prop-val">deployHeadscale/derp-vpn3/docker-compose.yml</span></div>
+        <div class="prop"><span class="prop-key">Quản lý</span><span class="prop-val">DB derpServers (qua shadcnAdminCustom dashboard)</span></div>
+      </div>
+    </div>
+    <div class="card card-yellow">
+      <span class="tag tag-service">🌐 DERP Relay</span>
+      <h2>vpn4 — Region 1001</h2>
+      <p class="desc">Relay standalone Vietnam. Cấu hình tương tự vpn3.</p>
+      <div class="props">
+        <div class="prop"><span class="prop-key">IP</span><span class="prop-val">149.104.66.174 (vpn4.hangocthanh.io.vn)</span></div>
+        <div class="prop"><span class="prop-key">Deploy</span><span class="prop-val">deployHeadscale/derp-vpn4/docker-compose.yml</span></div>
+        <div class="prop"><span class="prop-key">Quản lý</span><span class="prop-val">DB derpServers</span></div>
+      </div>
+    </div>
+    <div class="card card-cyan">
+      <span class="tag tag-service">🌐 DERP Relay</span>
+      <h2>vpn6 — Region 1003</h2>
+      <p class="desc">Relay co-host trên server memory-stack (claude.hangocthanh.io.vn). Caddy sẵn có, thêm relay.hangocthanh.io.vn.</p>
+      <div class="props">
+        <div class="prop"><span class="prop-key">IP</span><span class="prop-val">45.119.87.220</span></div>
+        <div class="prop"><span class="prop-key">Deploy</span><span class="prop-val">deployHeadscale/relay-vpn6/docker-compose.yml</span></div>
+        <div class="prop"><span class="prop-key">Quản lý</span><span class="prop-val">DB derpServers</span></div>
+      </div>
+    </div>
+    <div class="card card-orange">
+      <span class="tag tag-service">🌐 DERP Relay</span>
+      <h2>vpn5 — Region 1002</h2>
+      <p class="desc">WIP — relay-vpn5 dạng Go binary. Chưa đưa vào gate smoke test.</p>
+      <div class="props">
+        <div class="prop"><span class="prop-key">Status</span><span class="prop-val">Work in progress</span></div>
+        <div class="prop"><span class="prop-key">Deploy</span><span class="prop-val">deployHeadscale/relay-vpn5/</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== LUỒNG DỮ LIỆU ===== -->
+<div class="section">
+  <div class="section-title">Luồng dữ liệu chính</div>
+  <div class="flow">
+
+    <h3 style="margin-bottom:16px;color:var(--muted)">1. DERP Map load từ DB (active-only)</h3>
+    <div class="flow-row">
+      <div class="flow-box fb-purple">Admin UI<br><small>/app/derp</small></div>
+      <span class="arrow">→</span><span class="arrow-label">toggle enabled</span><span class="arrow">→</span>
+      <div class="flow-box fb-cyan">derp-backend<br><small>:8787</small></div>
+      <span class="arrow">→</span><span class="arrow-label">UPDATE derpServers</span><span class="arrow">→</span>
+      <div class="flow-box fb-green">Neon Postgres<br><small>derpServers table</small></div>
+    </div>
+    <div class="flow-row" style="margin-left:0">
+      <div class="flow-box fb-gray">headscale</div>
+      <span class="arrow">←</span><span class="arrow-label">GET /derpmap.json (10s)</span><span class="arrow">←</span>
+      <div class="flow-box fb-cyan">derp-backend<br><small>buildDerpMap()</small></div>
+      <span class="arrow">←</span><span class="arrow-label">SELECT enabled=true</span><span class="arrow">←</span>
+      <div class="flow-box fb-green">Neon Postgres</div>
+    </div>
+    <div class="flow-row" style="margin-left:0">
+      <div class="flow-box fb-yellow">Tailscale client</div>
+      <span class="arrow">←</span><span class="arrow-label">DERPMap push (long poll)</span><span class="arrow">←</span>
+      <div class="flow-box fb-gray">headscale</div>
+      <span class="arrow-label" style="margin-left:8px">merged: region 999+1000+1001+1003</span>
+    </div>
+
+    <div style="height:20px;border-top:1px solid var(--border);margin:20px 0"></div>
+
+    <h3 style="margin-bottom:16px;color:var(--muted)">2. Latency reporting (ping reporter)</h3>
+    <div class="flow-row">
+      <div class="flow-box fb-yellow">tailscale_mod<br><small>(Windows client)</small></div>
+      <span class="arrow">→</span><span class="arrow-label">POST /metrics/report (DERP latency + MAC)</span><span class="arrow">→</span>
+      <div class="flow-box fb-blue">ts-forward<br><small>netns collector</small></div>
+      <span class="arrow">→</span><span class="arrow-label">TCP forward</span><span class="arrow">→</span>
+      <div class="flow-box fb-purple">node-dedup<br><small>:8090</small></div>
+    </div>
+    <div class="flow-row">
+      <div class="flow-box fb-purple">node-dedup</div>
+      <span class="arrow">→</span><span class="arrow-label">INSERT latencySamples</span><span class="arrow">→</span>
+      <div class="flow-box fb-green">SQLite local<br><small>/data/devices.db</small></div>
+      <span class="arrow">→</span><span class="arrow-label">GET /stats</span><span class="arrow">→</span>
+      <div class="flow-box fb-blue">Caddy /stats<br><small>(SSO gated)</small></div>
+      <span class="arrow">→</span><span class="arrow-label">browser</span><span class="arrow">→</span>
+      <div class="flow-box fb-red">Admin /stats</div>
+    </div>
+
+    <div style="height:20px;border-top:1px solid var(--border);margin:20px 0"></div>
+
+    <h3 style="margin-bottom:16px;color:var(--muted)">3. Node đăng ký vào tailnet (OIDC tự động)</h3>
+    <div class="flow-row">
+      <div class="flow-box fb-yellow">Client<br><small>tailscale up --login-server=vpn2</small></div>
+      <span class="arrow">→</span><span class="arrow-label">Browser redirect</span><span class="arrow">→</span>
+      <div class="flow-box fb-orange">Google OIDC<br><small>accounts.google.com</small></div>
+      <span class="arrow">→</span><span class="arrow-label">callback /oidc/callback</span><span class="arrow">→</span>
+      <div class="flow-box fb-gray">headscale</div>
+      <span class="arrow">→</span><span class="arrow-label">tạo node tự động</span><span class="arrow">→</span>
+      <div class="flow-box fb-green">tailnet</div>
+    </div>
+
+    <div style="height:20px;border-top:1px solid var(--border);margin:20px 0"></div>
+
+    <h3 style="margin-bottom:16px;color:var(--muted)">4. Caddy routing (vpn2.hangocthanh.io.vn)</h3>
+    <div class="flow-row" style="flex-wrap:wrap;gap:8px">
+      <div class="flow-box fb-blue">/admin* → headplane:3000</div>
+      <div class="flow-box fb-purple">/app/* → derp-backend:8787</div>
+      <div class="flow-box fb-red">/stats* → oauth2-proxy → node-dedup:8090</div>
+      <div class="flow-box fb-green">/derp* → headscale:8080 (no auth)</div>
+      <div class="flow-box fb-yellow">/derp-status → oauth2-proxy → node-dedup:8090</div>
+      <div class="flow-box fb-gray">/oauth2/* → oauth2-proxy:4180</div>
+      <div class="flow-box fb-cyan">/ → /app/ (302)</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== DB SCHEMA ===== -->
+<div class="section">
+  <div class="section-title">Database Schema (Neon Postgres — derp-backend)</div>
+  <div style="overflow-x:auto;">
+  <table>
+    <tr><th>Table</th><th>Mô tả</th><th>Columns quan trọng</th></tr>
+    <tr>
+      <td><code>derpServers</code></td>
+      <td>Danh sách DERP relay node. <code>/derpmap.json</code> chỉ lấy <code>enabled=true AND paused=false AND embedded=false</code></td>
+      <td><code>regionId, code, name, hostname, ipv4, ipv6, enabled, paused, maintenance, priority</code></td>
+    </tr>
+    <tr>
+      <td><code>derpForceRoutes</code></td>
+      <td>Feature C: Force client IP → region cụ thể qua SSH iptables</td>
+      <td><code>clientCidr, regionId</code></td>
+    </tr>
+    <tr>
+      <td><code>derpNodeAssignments</code></td>
+      <td>Feature B: Per-node DERPMap override. headscale gọi /api/internal/derp-map/:nodeKey</td>
+      <td><code>nodeKey, regionId</code></td>
+    </tr>
+    <tr>
+      <td><code>latencySamples</code></td>
+      <td>Latency DERP từng client (Feature L) — WIP Neon migrate</td>
+      <td><code>nodeId, regionId, latencyMs, reportedAt</code></td>
+    </tr>
+    <tr>
+      <td><code>headscaleApiKey</code></td>
+      <td>API key headscale cho dashboard (auto-seeded on deploy)</td>
+      <td><code>key, createdAt, expiresAt</code></td>
+    </tr>
+    <tr>
+      <td><code>users, sessions</code></td>
+      <td>Auth người dùng dashboard (Google OAuth)</td>
+      <td><code>email, name, sessionToken</code></td>
+    </tr>
+  </table>
+  </div>
+</div>
+
+<!-- ===== SECRETS ===== -->
+<div class="section">
+  <div class="section-title">Secrets &amp; Env Vars (không commit)</div>
+  <div style="overflow-x:auto;">
+  <table>
+    <tr><th>Secret</th><th>Dùng ở đâu</th><th>Mô tả</th></tr>
+    <tr><td><code>OAUTH2_PROXY_CLIENT_ID</code></td><td>oauth2-proxy, headscale OIDC, derp-backend Google OAuth</td><td>Google OAuth Client ID (chung)</td></tr>
+    <tr><td><code>OAUTH2_PROXY_CLIENT_SECRET</code></td><td>oauth2-proxy, headscale OIDC, derp-backend</td><td>Google OAuth Client Secret</td></tr>
+    <tr><td><code>OAUTH2_PROXY_COOKIE_SECRET</code></td><td>oauth2-proxy</td><td>Cookie signing secret (32 bytes random)</td></tr>
+    <tr><td><code>HEADPLANE_COOKIE_SECRET</code></td><td>headplane</td><td>Session cookie cho headplane</td></tr>
+    <tr><td><code>HEADPLANE_HS_API_KEY</code></td><td>headplane, node-dedup, derp-backend</td><td>Headscale API key (admin)</td></tr>
+    <tr><td><code>DERP_DATABASE_URL</code></td><td>derp-backend</td><td>Neon Postgres connection string</td></tr>
+    <tr><td><code>DERP_SESSION_SECRET</code></td><td>derp-backend</td><td>Session signing secret cho dashboard</td></tr>
+    <tr><td><code>DERP_ALLOWED_EMAILS</code></td><td>derp-backend</td><td>Danh sách email được phép vào dashboard</td></tr>
+    <tr><td><code>HEADSCALE_DASHBOARD_SECRET</code></td><td>headscale, derp-backend</td><td>Secret headscale gọi /api/internal/derp-map/:nodeKey (Feature B)</td></tr>
+    <tr><td><code>GHCR_PAT</code></td><td>deploy script</td><td>PAT để docker pull ghcr.io private images</td></tr>
+    <tr><td><code>TS_AUTHKEY</code></td><td>ts-collector</td><td>Preauth key cho sidecar collector join tailnet</td></tr>
+  </table>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
