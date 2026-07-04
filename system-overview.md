@@ -8,6 +8,32 @@
 
 ---
 
+> ⚠️ **TRẠNG THÁI 2026-07-04.** Tài liệu gốc viết ngày 2026-06-20, trước khi
+> vpn5-replay (`derper2`, region 1002/1004) từng tồn tại — sơ đồ ở Mục 1
+> không có vpn5 nên vẫn khớp hạ tầng hiện tại (vpn3/vpn4/vpn6). Các điểm cần
+> lưu ý khi đọc:
+> - **vpn5-replay đã RETIRE ngày 2026-07-03**, `vpn5` đã bị xóa khỏi DB —
+>   toàn bộ DERP traffic hợp nhất về **vpn4 (region 1001), cổng 443**. Chi
+>   tiết: xem `vpn5-architecture-comparison.md`, `custom-relay-deep-dive.md`.
+> - DERPMap flow ở Mục 3.1 **vẫn đúng và là nguồn duy nhất hiện nay**: bảng
+>   `derp_servers` (Neon) → `derp-backend` → `GET /derpmap.json` (public) →
+>   headscale đọc động qua `derp.urls` + `auto_update_enabled: true` +
+>   `paths: []` trong `config.yaml`. File tĩnh `config/derp.yaml` **đã bị xóa**
+>   khỏi repo `deployHeadscale` (2026-07-04) — không còn cách nào khác để sửa
+>   DERPMap ngoài Dashboard/API.
+> - **Region DERP nhúng 999** (vpn2 "controller", Mục 1.1) hiện **chủ động
+>   tắt** (`enabled: false`) — failover dựa vào nhiều region động trong DB,
+>   không phải fallback vào embedded DERP.
+> - **Mục 4 "Kế hoạch 3 tính năng force-routing"** mô tả trạng thái *trước
+>   khi implement* (2026-06-20). Tính đến 2026-07-04, cả 3 tính năng — A
+>   (Maintenance Mode), B (Per-node DERPMap), C (Firewall Force Routes) —
+>   **đã triển khai xong** (xem cột `maintenance` trong `derp_servers`, bảng
+>   `derp_node_assignments`, `derp_force_routes`, và `derp.dashboard.enabled:
+>   true` trong `deployHeadscale/config/config.yaml`). Mục 4-7 giữ lại làm hồ
+>   sơ thiết kế/lịch sử.
+
+---
+
 ## 1. Tổng quan hệ thống
 
 Hệ thống gồm 4 repo GitHub và ~10 service Docker, cùng phục vụ một Tailscale-compatible VPN

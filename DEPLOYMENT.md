@@ -43,6 +43,8 @@ Tài liệu này dẫn bạn đi từ con số 0 đến lúc Headscale tự host
 | **Mở port trên VPS** | TCP `80`, `443`; UDP `3478`. (Firewall/Security Group của nhà cung cấp) |
 | **Máy local** | Cài `git` và `gh` (GitHub CLI), đã `gh auth login`. |
 
+> ℹ️ **DERP relay node độc lập** (vpn3/vpn4/vpn6...) **không** deploy qua hướng dẫn này — chúng có docker-compose + workflow CI riêng, tự "discover" từ DB `derp_servers` (không cần sửa YAML tay). Xem [CICD.md — Workflow bổ sung DERP relay nodes](CICD.md#workflow-bổ-sung--derp-relay-nodes).
+
 Kiểm tra máy local:
 
 ```powershell
@@ -276,6 +278,8 @@ Nhập vào màn hình **Settings** của UI:
 Xong là quản lý được user/node/route bằng giao diện (giống admin console của Tailscale).
 
 > ⚠️ Nếu UI báo **Not Authorized** dù key đúng: do lệch version `headscale` ↔ `headscale-admin`. Stack ghim cặp **headscale `0.27.1` + admin `v0.27`**; đừng nâng lẻ một bên.
+
+> ℹ️ **Phân biệt 2 lớp đăng nhập Google khác nhau trong stack:** `/admin` (Headplane/headscale-admin, gác bởi `oauth2-proxy` OIDC ở Bước 4) dùng để quản lý headscale. Dashboard DERP riêng (`/app`, derp-backend/api-center — xem [DERP Management](derp-management.md)) có lớp auth **độc lập**: **chỉ Google OAuth** (server tạo session cookie httpOnly, FE gọi `GET /auth/me` để xác thực, chỉ email trong allowlist mới vào được) — **không có** đăng nhập email/mật khẩu hay access token lưu phía client.
 
 ---
 

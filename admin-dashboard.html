@@ -219,6 +219,12 @@
     document.documentElement.classList.add('dark');
 </script>
 
+<div style="background:var(--warn-soft);border-bottom:1px solid color-mix(in oklch,var(--warn) 40%,var(--border));padding:9px 20px;font-size:12.5px;color:var(--foreground);text-align:center">
+  ⚠ <strong>Mockup — chụp trạng thái 2026-06-19/20, đã lỗi thời một phần (cập nhật 2026-07-04):</strong>
+  DERPMap giờ lấy <strong>từ DB</strong> (không còn <code>config/derp.yaml</code>) qua <code>/derpmap.json</code>;
+  <strong>vpn5 đã retire 2026-07-03</strong> (xóa khỏi DB, hợp nhất vào vpn4:443); region 999 hiện <strong>disabled</strong>.
+  Xem <a href="derp-management.md">derp-management.md</a> cho kiến trúc hiện hành.
+</div>
 <div class="app">
   <!-- ============ SIDEBAR ============ -->
   <aside class="sidebar">
@@ -481,7 +487,7 @@
 
       <!-- ===================== REGIONS ===================== -->
       <section id="regions" class="tab-page">
-        <div class="sectitle"><div><h2>DERP Regions</h2><p class="pagedesc">5 region khai trong <span class="mono">config/derp.yaml</span>. Deploy gọi workflow <span class="mono">workflow_dispatch</span>.</p></div>
+        <div class="sectitle"><div><h2>DERP Regions</h2><p class="pagedesc">Region lấy động từ DB qua <span class="mono">/derpmap.json</span> (không còn file <span class="mono">config/derp.yaml</span> tĩnh — đã xóa). Deploy relay gọi workflow <span class="mono">workflow_dispatch</span> / discover+matrix.</p></div>
           <div class="grow"></div>
           <button class="btn btn-outline btn-sm">⟳ Probe lại</button>
           <button class="btn btn-dark btn-sm" onclick="openModal('addNodeModal')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Triển khai node mới</button>
@@ -493,7 +499,7 @@
               <tr><td><b>999</b> · myderp</td><td class="mono">vpn2.hangocthanh.io.vn</td><td class="mono">—</td><td><span class="badge b-muted">control</span></td><td><span class="badge b-ok"><span class="dot ok"></span>online</span></td><td>6 ms</td><td style="text-align:right"><button class="btn btn-ghost btn-sm">Chi tiết</button></td></tr>
               <tr><td><b>1000</b> · vpn3-vn</td><td class="mono">vpn3.hangocthanh.io.vn</td><td class="mono">64.176.23.196</td><td><span class="badge b-brand">derper</span></td><td><span class="badge b-ok"><span class="dot ok"></span>online</span></td><td>18 ms</td><td style="text-align:right"><button class="btn btn-outline btn-sm">Deploy</button></td></tr>
               <tr><td><b>1001</b> · vpn4-vn</td><td class="mono">vpn4.hangocthanh.io.vn</td><td class="mono">149.104.66.174</td><td><span class="badge b-brand">derper</span></td><td><span class="badge b-ok"><span class="dot ok"></span>online</span></td><td>24 ms</td><td style="text-align:right"><button class="btn btn-outline btn-sm">Deploy</button></td></tr>
-              <tr><td><b>1002</b> · vpn5-us</td><td class="mono">vpn5.hangocthanh.io.vn</td><td class="mono">204.199.161.89</td><td><span class="badge b-warn">relay lai</span></td><td><span class="badge b-warn"><span class="dot warn"></span>degraded</span></td><td>—</td><td style="text-align:right"><button class="btn btn-outline btn-sm">Deploy</button></td></tr>
+              <tr style="opacity:.6"><td><b>1002</b> · vpn5-us</td><td class="mono">vpn5.hangocthanh.io.vn</td><td class="mono">204.199.161.89</td><td><span class="badge b-muted">retired</span></td><td><span class="badge b-muted"><span class="dot off"></span>xóa khỏi DB 2026-07-03</span></td><td>—</td><td style="text-align:right"><button class="btn btn-ghost btn-sm" disabled>Deploy</button></td></tr>
               <tr style="background:var(--brand-soft)"><td><b>1003</b> · vpn6-vn ★</td><td class="mono">vpn6.hangocthanh.io.vn</td><td class="mono">45.119.87.220</td><td><span class="badge b-brand">relay → derper</span></td><td><span class="badge b-warn"><span class="dot warn"></span>đang chuyển</span></td><td>—</td><td style="text-align:right"><button class="btn btn-primary btn-sm">Deploy (sslh)</button></td></tr>
             </tbody>
           </table>
@@ -513,7 +519,7 @@
               <tr><td><b>CI</b></td><td class="mono">push</td><td class="mono">vpn6-derper-sslh</td><td><span class="badge b-ok">✓ success · 6/6</span></td><td style="text-align:right"><button class="btn btn-ghost btn-sm">Logs</button></td></tr>
               <tr><td>Deploy DERP (vpn3)</td><td class="mono">dispatch</td><td class="mono">main</td><td><span class="badge b-ok">✓ success</span></td><td style="text-align:right"><button class="btn btn-outline btn-sm">Run</button></td></tr>
               <tr><td>Deploy DERP (vpn4)</td><td class="mono">dispatch</td><td class="mono">main</td><td><span class="badge b-ok">✓ success</span></td><td style="text-align:right"><button class="btn btn-outline btn-sm">Run</button></td></tr>
-              <tr><td>Deploy DERP (vpn5)</td><td class="mono">dispatch</td><td class="mono">main</td><td><span class="badge b-muted">— chưa chạy</span></td><td style="text-align:right"><button class="btn btn-outline btn-sm">Run</button></td></tr>
+              <tr style="opacity:.6"><td>Deploy DERP (vpn5)</td><td class="mono">dispatch</td><td class="mono">main</td><td><span class="badge b-muted">retired — node đã gỡ bỏ</span></td><td style="text-align:right"><button class="btn btn-ghost btn-sm" disabled>Run</button></td></tr>
               <tr style="background:var(--brand-soft)"><td><b>Deploy DERP (vpn6 - sslh)</b> ★</td><td class="mono">dispatch</td><td class="mono">vpn6-derper-sslh</td><td><span class="badge b-warn">chờ merge main</span></td><td style="text-align:right"><button class="btn btn-primary btn-sm">Run</button></td></tr>
             </tbody>
           </table>

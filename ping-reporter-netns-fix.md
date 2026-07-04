@@ -2,6 +2,14 @@
 
 > Tài liệu kỹ thuật cho dự án **deployHeadscale** (self-hosted Tailscale/Headscale VPN).
 > Phiên bản: 1.0 · Cập nhật: 2026-06-19 · Trạng thái: ĐÃ FIX & CI PASS.
+>
+> **Cập nhật 2026-07-04:** nội dung netns/go.sum bên dưới (Mục 1–9) vẫn đúng nguyên trạng — không liên
+> quan tới DERPMap. Chỉ **Mục 10.4** (cập nhật DNS + `derp.yaml` khi migration) đã lỗi thời: file
+> `config/derp.yaml` **đã bị xóa**, DERPMap giờ lấy từ DB (`derp_servers`/Neon) qua `/derpmap.json`, sửa
+> IP/hostname của node làm qua **Dashboard DERP UI/API**, không sửa YAML/reload headscale thủ công — xem
+> [`derp-management.md`](derp-management.md). Ngoài ra, job CI `relay-vpn5-integration` nhắc ở Mục 8/10.3
+> gắn với node **vpn5 đã retire (2026-07-03, xóa khỏi DB)** — bản sửa lỗi `go.sum` vẫn có giá trị tham
+> khảo cho mọi job build Go tương tự, chỉ riêng cái tên job/node cụ thể là đã lịch sử.
 
 ---
 
@@ -385,7 +393,7 @@ Những thứ **bắt buộc** phải backup:
 | **Unix socket volume** | `ts_sock` | Chỉ là socket runtime, **không cần** backup (tự tạo lại) |
 | **DERP certs** | volume/thư mục certs của derper (vd `/var/lib/derper`, hoặc cert Let's Encrypt) | Tránh re-issue cert, tránh downtime TLS |
 | **docker-compose & .env** | `derp-vpn4/`, `ping-reporter/` | Cấu hình deploy |
-| **derp.yaml** (headscale, trên vpn2) | repo headscale config | Khai báo DERP region/host của vpn4 |
+| **Record DERP của vpn4 trong DB** (`derp_servers`, Neon) | Dashboard DERP UI / `GET /derpmap.json` | Khai báo DERP region/host của vpn4 (đã thay cho `derp.yaml` — file này đã xóa) |
 
 Lệnh backup volume (chạy trên máy cũ):
 
@@ -409,13 +417,13 @@ Khi dựng máy mới, có hai lựa chọn:
 **Chiến lược A — Giữ nguyên IP `100.64.0.4` (khuyến nghị):**
 - Restore volume `ts_state_vpn4.tgz` vào volume tailscale của máy mới **trước khi** `tailscale up`.
 - Node key cũ được tái sử dụng → headscale nhận ra cùng một node → **giữ nguyên `100.64.0.4`**.
-- Ưu điểm: **không phải sửa gì** ở collector, derp.yaml, hay code (vì `100.64.0.1`/`100.64.0.4` không đổi).
+- Ưu điểm: **không phải sửa gì** ở collector, record DERP trên Dashboard/DB, hay code (vì `100.64.0.1`/`100.64.0.4` không đổi).
 
 **Chiến lược B — Đăng ký node mới (IP mới):**
 - Không restore state; chạy `tailscale up` với auth key mới → headscale cấp **IP tailnet mới** (vd `100.64.0.7`).
 - Phải cập nhật mọi nơi tham chiếu IP cũ (xem 10.4). ping-reporter **không** cần sửa vì nó tự lấy `collector_ip` từ LocalAPI; nhưng nếu **collector** đổi IP thì các reporter vẫn tự cập nhật qua LocalAPI — yên tâm phần này.
 
-> **Lưu ý:** ping-reporter luôn lấy `collector_ip` động qua LocalAPI status, **không hardcode**. Vì vậy đổi IP của vpn4 ít gây ảnh hưởng; điều thực sự cần để mắt là **IP của collector (vpn2)** và **địa chỉ DERP host trong `derp.yaml`**.
+> **Lưu ý:** ping-reporter luôn lấy `collector_ip` động qua LocalAPI status, **không hardcode**. Vì vậy đổi IP của vpn4 ít gây ảnh hưởng; điều thực sự cần để mắt là **IP của collector (vpn2)** và **record DERP host của vpn4 trên Dashboard/DB** (không còn `derp.yaml`).
 
 ### 10.3 Re-deploy bằng GitHub Actions workflow
 
@@ -436,30 +444,31 @@ Khi dựng máy mới, có hai lựa chọn:
 4. **Chạy workflow deploy** (GitHub Actions): trigger job deploy vpn4 (push lên nhánh deploy hoặc `workflow_dispatch`). Workflow sẽ: checkout → `docker compose -f derp-vpn4/docker-compose.yml up -d`.
 5. **Đảm bảo CI pass trước**: không deploy nếu các job (`relay-vpn5-integration`, `regression-tests`) chưa xanh — nhất là TC-1/TC-2 về netns.
 
-### 10.4 Cập nhật DNS và derp.yaml nếu IP đổi
+### 10.4 Cập nhật DNS và DERPMap nếu IP đổi
+
+> **Cập nhật 2026-07-04:** bước "sửa `derp.yaml`" bên dưới là cách làm **cũ** — file này đã bị xóa khỏi
+> repo. Cách hiện hành ở bước 2 là sửa trên **Dashboard DERP UI/API** (`PATCH /api/derp/...`), ghi thẳng
+> vào DB `derp_servers`; headscale tự poll lại `/derpmap.json` (~10s), không cần `docker restart headscale`.
 
 Nếu **địa chỉ public** của vpn4 thay đổi (máy mới có IP công cộng khác, vd cũ `149.104.66.174` → mới `X.X.X.X`):
 
 1. **DNS:** cập nhật bản ghi A của hostname DERP (vd `vpn4.<domain>`) trỏ về IP public mới. Đợi TTL hết hạn.
-2. **derp.yaml** (trên vpn2, dùng bởi headscale):
+2. **Cập nhật DERPMap:** mở Dashboard DERP UI (hoặc gọi `PATCH /api/derp/:id`), sửa `hostname`/`ipv4` của
+   node vpn4 sang giá trị mới. Ví dụ nội dung tương đương (chỉ để hình dung field, không còn là file để sửa tay):
+
    ```yaml
-   regions:
-     901:
-       regionid: 901
-       regioncode: vpn4
-       regionname: "VPN4 DERP"
-       nodes:
-         - name: vpn4
-           regionid: 901
-           hostname: vpn4.<domain>     # cập nhật nếu hostname đổi
-           ipv4: X.X.X.X               # <-- IP public MỚI của vpn4
-           derpport: 443
+   # tương đương record trong DB derp_servers (KHÔNG còn là file derp.yaml để sửa)
+   regionid: 901
+   regioncode: vpn4
+   regionname: "VPN4 DERP"
+   hostname: vpn4.<domain>     # cập nhật nếu hostname đổi
+   ipv4: X.X.X.X               # <-- IP public MỚI của vpn4
+   derpport: 443
    ```
-3. **Reload headscale** để áp dụng DERP map mới:
-   ```bash
-   docker exec headscale headscale debug derp-map   # kiểm tra
-   docker restart headscale                          # hoặc reload nếu hỗ trợ
-   ```
+
+3. ~~**Reload headscale** để áp dụng DERP map mới~~ — **không còn cần thiết**: headscale tự
+   `auto_update` từ `/derpmap.json` mỗi ~10s (`derp.auto_update_enabled: true` trong `config.yaml`).
+   Có thể kiểm tra bằng `docker exec headscale headscale debug derp-map`.
 4. **TLS cert:** nếu hostname đổi, derper cần cert mới cho hostname đó (Let's Encrypt tự động nếu đã cấu hình `DERP_DOMAIN`/ACME). Nếu chỉ đổi IP mà giữ hostname → cert cũ vẫn dùng được (đã restore ở 10.3).
 5. **Verify:** từ một client tailnet, chạy `tailscale netcheck` để xác nhận DERP region vpn4 phản hồi.
 
@@ -500,10 +509,10 @@ Nếu **địa chỉ public** của vpn4 thay đổi (máy mới có IP công c�
 
 ### Sau migration, IP tailnet của vpn4 đổi ngoài ý muốn
 **Nguyên nhân:** không restore `ts_state` → node đăng ký mới.
-**Xử lý:** dùng **Chiến lược A** (restore state) ở Mục 10.2; hoặc chấp nhận IP mới — ping-reporter tự lấy `collector_ip` động nên không cần sửa code, chỉ cập nhật `derp.yaml`/DNS nếu IP **public** đổi.
+**Xử lý:** dùng **Chiến lược A** (restore state) ở Mục 10.2; hoặc chấp nhận IP mới — ping-reporter tự lấy `collector_ip` động nên không cần sửa code, chỉ cập nhật record của node trên **Dashboard DERP UI/API**/DNS nếu IP **public** đổi (không còn `derp.yaml` để sửa).
 
 ### `tailscale netcheck` không thấy DERP region vpn4
-**Xử lý:** kiểm tra DNS A record, cổng `443` mở, cert hợp lệ, và `derp.yaml` trên vpn2 trỏ đúng `ipv4`/`hostname`; restart headscale để nạp lại DERP map.
+**Xử lý:** kiểm tra DNS A record, cổng `443` mở, cert hợp lệ, và node vpn4 trên **Dashboard DERP UI** (`enabled`, `ipv4`/`hostname` đúng) — headscale tự nạp lại DERP map từ `/derpmap.json` trong ~10s, không cần restart thủ công.
 
 ---
 

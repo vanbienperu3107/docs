@@ -22,9 +22,16 @@ qua giao diện web (theo mockup [`admin-dashboard.html`](admin-dashboard.html),
 
 - **derp-backend**: Node.js + Fastify trong repo `shadcn-admin/server/`. Phục vụ `/api/*`, `/derpmap.json`,
   và SPA tĩnh (prod). DB = Postgres trên **Neon** (cloud) → backend deploy ở đâu cũng được.
-- **Headscale** dùng `derp.urls` + `auto_update_enabled: true` + `update_frequency: 10s` (sửa trong
-  `deployHeadscale/config/config.yaml`) → tự fetch lại `/derpmap.json`, đẩy map mới xuống client **không
-  restart**. Bật/tắt 1 node = thêm/bỏ node khỏi JSON; fork tailscale phát hiện node chết ~5s.
+- **Headscale** dùng `derp.urls` + `auto_update_enabled: true` + `update_frequency: 10s` + `derp.paths: []`
+  (cấu hình trong `deployHeadscale/config/config.yaml`) → tự fetch lại `/derpmap.json`, đẩy map mới xuống
+  client **không restart**. Bật/tắt 1 node = thêm/bỏ node khỏi JSON; fork tailscale phát hiện node chết ~5s.
+  Region nhúng **999 (embedded vpn2) chủ đích bị disable** (`derp.server.enabled: false`) — failover dựa vào
+  nhiều region DB động, không phải embedded DERP.
+
+> **Cập nhật 2026-07-04:** file tĩnh `config/derp.yaml` **đã bị xóa khỏi repo** — DB (`derp_servers`) là
+> **nguồn duy nhất** của DERPMap, không còn cách nào khác để sửa map ngoài Dashboard/API ở trên. Nếu thấy
+> tài liệu cũ nào (vd `derp-architecture.html`, `DEPLOY-DERP-EXISTING-DOCKER.md`) nhắc sửa `derp.yaml` trực
+> tiếp thì đó là hướng dẫn đã lỗi thời.
 
 ## 2. Thành phần chính
 
@@ -53,6 +60,13 @@ qua giao diện web (theo mockup [`admin-dashboard.html`](admin-dashboard.html),
 4. DNS A record `dashboard.hangocthanh.io.vn` → IP vpn2; Google OAuth thêm redirect URI
    `https://dashboard.hangocthanh.io.vn/api/auth/google/callback`.
 5. Deploy deployHeadscale (push/dispatch) → `docker compose pull derp-backend && up -d`. Caddy tự cấp TLS.
+
+> **Deploy node relay mới (server chạy `derper`/`derp-relay`, không phải backend DB):** CI/CD không còn
+> hardcode từng node theo tên (vd `deploy-derp-vpn5.yml`). Workflow `module-derp-relay` có job `discover`
+> đọc `/derpmap.json` rồi sinh `matrix` gồm mọi node đang có trong DB, và job `deploy-relay` deploy từng
+> node trong matrix, tự tra SSH credentials qua secrets `VPN{N}_HOST` / `VPN{N}_USER` / `VPN{N}_SSH_KEY`.
+> Thêm node mới vào DB (qua Dashboard) rồi khai 3 secret tương ứng là đủ để CI tự deploy — không cần sửa
+> workflow. Xem thêm [`DEPLOY-DERP-EXISTING-DOCKER.md`](DEPLOY-DERP-EXISTING-DOCKER.md).
 
 ## 5. Di chuyển sang server mới (server migration)
 

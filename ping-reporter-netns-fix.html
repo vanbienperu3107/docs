@@ -312,6 +312,8 @@
     <h1>Bug Fix: ping-reporter — OSError(113) do Network Namespace Isolation</h1>
     <p class="lead">Tài liệu kỹ thuật cho dự án <strong>deployHeadscale</strong> (self-hosted Tailscale/Headscale VPN). Phiên bản 1.0 · Cập nhật 2026-06-19 · <span style="color:var(--green);font-weight:700;">ĐÃ FIX &amp; CI PASS</span>.</p>
 
+    <div class="callout warn"><strong>Cập nhật 2026-07-04:</strong> nội dung netns/go.sum bên dưới (Mục 1–9) vẫn đúng nguyên trạng — không liên quan tới DERPMap. Chỉ <a href="#migration"><strong>Mục 10.4</strong></a> (cập nhật DNS + <code>derp.yaml</code> khi migration) đã lỗi thời: file <code>config/derp.yaml</code> <strong>đã bị xóa</strong>, DERPMap giờ lấy từ DB (<code>derp_servers</code>/Neon) qua <code>/derpmap.json</code>, sửa IP/hostname của node làm qua <strong>Dashboard DERP UI/API</strong>, không sửa YAML/reload headscale thủ công — xem <a href="derp-management.md"><b>derp-management.md</b></a>. Ngoài ra, job CI <code>relay-vpn5-integration</code> nhắc ở Mục 8/10.3 gắn với node <strong>vpn5 đã retire (2026-07-03, xóa khỏi DB)</strong> — bản sửa lỗi <code>go.sum</code> vẫn có giá trị tham khảo cho mọi job build Go tương tự, chỉ riêng tên job/node cụ thể là đã lịch sử.</div>
+
     <!-- ============ SUMMARY ============ -->
     <h2 id="summary">Tóm tắt</h2>
     <p>Dashboard hiển thị <code>chưa có dữ liệu — ping-reporter chưa chạy</code> cho node <strong>vpn4</strong>. Nguyên nhân <strong>KHÔNG PHẢI</strong> do ping-reporter crash, mà do <strong>Docker Network Namespace Isolation</strong>:</p>
@@ -634,7 +636,7 @@ go build ./... || { <span class="tok-fn">echo</span> <span class="tok-str">"FAIL
         <tr><td>Unix socket volume</td><td><code>ts_sock</code></td><td>Socket runtime, <strong>không cần</strong> backup</td></tr>
         <tr><td><strong>DERP certs</strong></td><td><code>/var/lib/derper</code> / cert Let's Encrypt</td><td>Tránh re-issue cert, tránh downtime TLS</td></tr>
         <tr><td>docker-compose &amp; .env</td><td><code>derp-vpn4/</code>, <code>ping-reporter/</code></td><td>Cấu hình deploy</td></tr>
-        <tr><td><code>derp.yaml</code> (trên vpn2)</td><td>repo headscale config</td><td>Khai báo DERP region/host của vpn4</td></tr>
+        <tr><td>Record DERP của vpn4 trong DB (<code>derp_servers</code>, Neon)</td><td>Dashboard DERP UI / <code>GET /derpmap.json</code></td><td>Khai báo DERP region/host của vpn4 (thay cho <code>derp.yaml</code> — đã xóa)</td></tr>
       </tbody>
     </table>
     <figure class="code">
@@ -656,14 +658,14 @@ tar czf vpn4_config.tgz derp-vpn4/ ping-reporter/</code></pre>
     <ul>
       <li>Restore <code>ts_state_vpn4.tgz</code> vào volume tailscale <strong>trước khi</strong> <code>tailscale up</code>.</li>
       <li>Node key cũ tái sử dụng → headscale nhận ra cùng node → <strong>giữ nguyên <code>100.64.0.4</code></strong>.</li>
-      <li>Không phải sửa gì ở collector, <code>derp.yaml</code>, hay code.</li>
+      <li>Không phải sửa gì ở collector, record DERP trên Dashboard/DB, hay code.</li>
     </ul>
     <p><strong>Chiến lược B — Đăng ký node mới (IP mới):</strong></p>
     <ul>
       <li>Không restore state; <code>tailscale up</code> với auth key mới → headscale cấp <strong>IP mới</strong> (vd <code>100.64.0.7</code>).</li>
       <li>Phải cập nhật mọi nơi tham chiếu IP cũ (xem 10.4).</li>
     </ul>
-    <div class="callout note"><strong>Quan trọng:</strong> ping-reporter luôn lấy <code>collector_ip</code> động qua LocalAPI status, <strong>không hardcode</strong>. Đổi IP của vpn4 ít gây ảnh hưởng; điều thực sự cần để mắt là <strong>IP của collector (vpn2)</strong> và <strong>địa chỉ DERP host trong <code>derp.yaml</code></strong>.</div>
+    <div class="callout note"><strong>Quan trọng:</strong> ping-reporter luôn lấy <code>collector_ip</code> động qua LocalAPI status, <strong>không hardcode</strong>. Đổi IP của vpn4 ít gây ảnh hưởng; điều thực sự cần để mắt là <strong>IP của collector (vpn2)</strong> và <strong>record DERP host của vpn4 trên Dashboard/DB</strong> (không còn <code>derp.yaml</code>).</div>
 
     <h3>10.3 Re-deploy bằng GitHub Actions workflow</h3>
     <ol>
@@ -685,28 +687,24 @@ docker run --rm -v derper_certs:/data -v <span class="tok-str">"$PWD"</span>:/ba
       <li><strong>Đảm bảo CI pass trước</strong>: không deploy nếu <code>relay-vpn5-integration</code> / <code>regression-tests</code> chưa xanh — nhất là TC-1/TC-2 về netns.</li>
     </ol>
 
-    <h3>10.4 Cập nhật DNS và derp.yaml nếu IP đổi</h3>
+    <h3 id="migration-104">10.4 Cập nhật DNS và DERPMap nếu IP đổi</h3>
+    <div class="callout note"><strong>Cập nhật 2026-07-04:</strong> bước "sửa <code>derp.yaml</code>" bên dưới là cách làm <strong>cũ</strong> — file này đã bị xóa khỏi repo. Cách hiện hành ở bước 2 là sửa trên <strong>Dashboard DERP UI/API</strong> (<code>PATCH /api/derp/...</code>), ghi thẳng vào DB <code>derp_servers</code>; headscale tự poll lại <code>/derpmap.json</code> (~10s), không cần <code>docker restart headscale</code>.</div>
     <p>Nếu <strong>địa chỉ public</strong> của vpn4 thay đổi (vd cũ <code>149.104.66.174</code> → mới <code>X.X.X.X</code>):</p>
     <ol>
       <li><strong>DNS:</strong> cập nhật bản ghi A của hostname DERP (vd <code>vpn4.&lt;domain&gt;</code>) trỏ về IP public mới. Đợi TTL hết hạn.</li>
-      <li><strong>derp.yaml</strong> (trên vpn2):</li>
+      <li><strong>Cập nhật DERPMap:</strong> mở Dashboard DERP UI (hoặc gọi <code>PATCH /api/derp/:id</code>), sửa <code>hostname</code>/<code>ipv4</code> của node vpn4. Ví dụ field tương đương (không còn là file để sửa tay):</li>
     </ol>
     <figure class="code">
-      <figcaption><span>derp.yaml — DERP map</span><button class="copy" onclick="copyCode(this)">copy</button></figcaption>
-<pre><code><span class="tok-fn">regions</span>:
-  <span class="tok-fn">901</span>:
-    <span class="tok-fn">regionid</span>: <span class="tok-num">901</span>
-    <span class="tok-fn">regioncode</span>: vpn4
-    <span class="tok-fn">regionname</span>: <span class="tok-str">"VPN4 DERP"</span>
-    <span class="tok-fn">nodes</span>:
-      - <span class="tok-fn">name</span>: vpn4
-        <span class="tok-fn">regionid</span>: <span class="tok-num">901</span>
-        <span class="tok-fn">hostname</span>: vpn4.&lt;domain&gt;     <span class="tok-com"># cập nhật nếu hostname đổi</span>
-        <span class="tok-fn">ipv4</span>: X.X.X.X               <span class="tok-ok"># &lt;-- IP public MỚI của vpn4</span>
-        <span class="tok-fn">derpport</span>: <span class="tok-num">443</span></code></pre>
+      <figcaption><span>tương đương record trong DB derp_servers (KHÔNG còn là derp.yaml)</span><button class="copy" onclick="copyCode(this)">copy</button></figcaption>
+<pre><code><span class="tok-fn">regionid</span>: <span class="tok-num">901</span>
+<span class="tok-fn">regioncode</span>: vpn4
+<span class="tok-fn">regionname</span>: <span class="tok-str">"VPN4 DERP"</span>
+<span class="tok-fn">hostname</span>: vpn4.&lt;domain&gt;     <span class="tok-com"># cập nhật nếu hostname đổi</span>
+<span class="tok-fn">ipv4</span>: X.X.X.X               <span class="tok-ok"># &lt;-- IP public MỚI của vpn4</span>
+<span class="tok-fn">derpport</span>: <span class="tok-num">443</span></code></pre>
     </figure>
     <ol start="3">
-      <li><strong>Reload headscale:</strong> <code>docker exec headscale headscale debug derp-map</code> để kiểm tra, rồi <code>docker restart headscale</code>.</li>
+      <li><s><strong>Reload headscale</strong></s> — <strong>không còn cần thiết</strong>: headscale tự <code>auto_update</code> từ <code>/derpmap.json</code> mỗi ~10s. Có thể kiểm tra bằng <code>docker exec headscale headscale debug derp-map</code>.</li>
       <li><strong>TLS cert:</strong> nếu hostname đổi, derper cần cert mới (Let's Encrypt tự động nếu cấu hình ACME). Đổi IP mà giữ hostname → cert cũ vẫn dùng được.</li>
       <li><strong>Verify:</strong> từ client tailnet, chạy <code>tailscale netcheck</code> để xác nhận DERP region vpn4 phản hồi.</li>
     </ol>
@@ -746,10 +744,10 @@ docker run --rm -v derper_certs:/data -v <span class="tok-str">"$PWD"</span>:/ba
     <p><strong>Nguyên nhân:</strong> thiếu <code>go.sum</code>/chưa setup Go trong CI. Xem <a href="#ci">Mục 8</a> — thêm <code>setup-go@v5</code> + <code>go mod tidy</code>.</p>
 
     <h3>Sau migration, IP tailnet của vpn4 đổi ngoài ý muốn</h3>
-    <p><strong>Nguyên nhân:</strong> không restore <code>ts_state</code> → node đăng ký mới. <strong>Xử lý:</strong> dùng Chiến lược A (restore state) ở Mục 10.2; hoặc chấp nhận IP mới — ping-reporter tự lấy <code>collector_ip</code> động nên không cần sửa code, chỉ cập nhật <code>derp.yaml</code>/DNS nếu IP <strong>public</strong> đổi.</p>
+    <p><strong>Nguyên nhân:</strong> không restore <code>ts_state</code> → node đăng ký mới. <strong>Xử lý:</strong> dùng Chiến lược A (restore state) ở Mục 10.2; hoặc chấp nhận IP mới — ping-reporter tự lấy <code>collector_ip</code> động nên không cần sửa code, chỉ cập nhật record của node trên <strong>Dashboard DERP UI/API</strong>/DNS nếu IP <strong>public</strong> đổi (không còn <code>derp.yaml</code> để sửa).</p>
 
     <h3><code>tailscale netcheck</code> không thấy DERP region vpn4</h3>
-    <p><strong>Xử lý:</strong> kiểm tra DNS A record, cổng <code>443</code> mở, cert hợp lệ, và <code>derp.yaml</code> trên vpn2 trỏ đúng <code>ipv4</code>/<code>hostname</code>; restart headscale để nạp lại DERP map.</p>
+    <p><strong>Xử lý:</strong> kiểm tra DNS A record, cổng <code>443</code> mở, cert hợp lệ, và node vpn4 trên <strong>Dashboard DERP UI</strong> (<code>enabled</code>, <code>ipv4</code>/<code>hostname</code> đúng) — headscale tự nạp lại DERP map từ <code>/derpmap.json</code> trong ~10s, không cần restart thủ công.</p>
 
     <!-- ============ FOOTER ============ -->
     <footer class="pageinfo">

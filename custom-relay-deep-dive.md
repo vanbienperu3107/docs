@@ -1,6 +1,27 @@
 <!-- markdownlint-disable MD032 MD040 MD060 -->
 # Custom TCP↔UDP Hybrid Relay — Deep Dive
 
+> ⚠️ **TRẠNG THÁI 2026-07-04 — TÀI LIỆU LỊCH SỬ / THIẾT KẾ THAM KHẢO.** Thiết
+> kế relay hybrid TCP↔UDP dưới đây nhắm tới server vpn5 gốc (204.199.161.89,
+> stack `relay-vpn5/`). Domain `vpn5.hangocthanh.io.vn` đã cutover sang
+> `derper2` trên vpn4 (region 1002/1004, "vpn5-replay") ngày 2026-07-02→03
+> trước khi thiết kế này được vận hành lâu dài, và bản thân region đó cũng đã
+> **RETIRE ngày 2026-07-03** (derper2 nghe port 8443, itop proxy chỉ cho phép
+> `CONNECT :443`). `vpn5` hiện đã bị xóa khỏi DB, toàn bộ DERP traffic hợp
+> nhất về **vpn4 (region 1001), cổng 443**.
+>
+> DERPMap không còn cấu hình qua `config/derp.yaml` tĩnh (file này **đã bị
+> xóa** khỏi repo) — nguồn duy nhất là bảng `derp_servers` (Neon) phục vụ qua
+> `GET /derpmap.json`, headscale đọc động (`derp.urls` +
+> `auto_update_enabled`). Việc deploy relay hiện discover node từ DB
+> (matrix theo `/derpmap.json`, SSH secret theo từng node động) thay vì
+> job hard-code theo từng server như mô tả ở Phần 8-10 dưới đây.
+>
+> Thiết kế kỹ thuật (DERP wire protocol, WireGuard packet parsing, session
+> routing table, Go skeleton) **vẫn là tài liệu tham khảo hợp lệ** nếu tương
+> lai cần build lại một relay hybrid TCP/UDP tương tự cho bất kỳ node nào —
+> chỉ phần gắn cụ thể với vpn5 là lịch sử.
+
 **Mục tiêu:** Build relay tự phát hiện node nào có UDP, node nào bị ép TCP.
 Với node UDP-capable → dùng UDP (nhanh). Với node TCP-only → dùng DERP TCP (fallback).
 End-to-end WireGuard encryption không bị phá vỡ trong mọi trường hợp.
@@ -855,7 +876,7 @@ Headscale v0.27.1 không propagate peer endpoints → sidecar có thể không b
 ```
 [ ] Docker container + CI/CD (giống vpn4 pattern)
 [ ] Metrics (Prometheus): packets/s, UDP vs TCP ratio, active sessions
-[ ] Headscale derp.yaml entry (region 1002 vpn5)
+[ ] ~~Headscale derp.yaml entry (region 1002 vpn5)~~ — lịch sử: `derp.yaml` đã bị xóa (2026-07-04), DERPMap nay lấy từ DB qua `/derpmap.json` + `auto_update_enabled`
 [ ] Health check endpoint /relay/probe
 [ ] Integration tests: ITOPS→votam roundtrip, rekeying, reconnect
 ```

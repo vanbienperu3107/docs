@@ -203,7 +203,26 @@ Khi đó repo public chỉ chứa template, giá trị thật nằm trong `.env`
 
 ## Workflow bổ sung — DERP relay nodes
 
-Ngoài workflow chính (`ci.yml` + `deploy.yml` cho vpn2/headscale), repo còn có các workflow deploy riêng cho từng relay node:
+> **Cập nhật 2026-07-04 — đổi sang discover-from-DB.** Cơ chế deploy relay node theo kiểu "mỗi node 1 workflow hardcode" ở mục lịch sử bên dưới **đã được thay thế**. Pipeline hiện tại nằm trong repo [TailscaleRemote](https://github.com/vanbienperu3107/TailscaleRemote), workflow `module-derp-relay.yml`:
+>
+> 1. **`discover`** — `curl` endpoint công khai `/derpmap.json` (mặc định `https://vpn2.hangocthanh.io.vn/derpmap.json`, override bằng repo variable `DERPMAP_URL`). Endpoint này do `api-center`/`derp-backend` dựng động từ bảng `derp_servers` (Neon), chỉ gồm node `enabled=true AND paused=false AND embedded=false`. Job build ra GitHub Actions **matrix** `{name, hostname, num}` — `num` là chữ số trong tên node (`vpn3` → `3`).
+> 2. **`deploy-relay`** (matrix job) — với mỗi node phát hiện được, tra secret SSH **động** theo quy ước `VPN{num}_HOST` / `VPN{num}_USER` / `VPN{num}_SSH_KEY`. Thiếu secret → job cảnh báo (`::warning::`) và bỏ qua node đó, **không** làm fail cả workflow. `fail-fast: false` + `continue-on-error: true` nên một node lỗi không chặn node khác.
+> 3. **`deploy-vpn2`** — job **tách riêng**, luôn chạy, vì vpn2 là node control/embedded, không nằm trong `derp_servers`/`/derpmap.json`.
+>
+> Hệ quả: **thêm một relay node mới chỉ cần thêm vào DB (qua Dashboard/API) + khai đủ 3 secret `VPN{N}_*`** — không phải sửa file workflow. Không còn workflow riêng cho từng vpn3/vpn4/vpn5/vpn6. Trigger thủ công (deploy toàn bộ node đang active trong DB):
+>
+> ```powershell
+> gh workflow run module-derp-relay.yml --repo vanbienperu3107/TailscaleRemote
+> gh run watch --repo vanbienperu3107/TailscaleRemote
+> ```
+>
+> Chi tiết: [TailscaleRemote/docs/deploy/relay-nodes.md](https://github.com/vanbienperu3107/TailscaleRemote/blob/main/docs/deploy/relay-nodes.md).
+
+### Lịch sử (trước 2026-07-04) — workflow riêng từng node (deployHeadscale)
+
+> ⚠️ Bảng dưới đây mô tả cơ chế **cũ**, giữ lại để tham khảo lịch sử — không còn phản ánh cách deploy hiện tại (xem hộp ghi chú ở trên).
+
+Trước đây, ngoài workflow chính (`ci.yml` + `deploy.yml` cho vpn2/headscale), repo `deployHeadscale` có các workflow deploy riêng cho từng relay node:
 
 | Workflow | Node | Trigger | Secrets cần có |
 | -------- | ---- | ------- | -------------- |
@@ -211,7 +230,9 @@ Ngoài workflow chính (`ci.yml` + `deploy.yml` cho vpn2/headscale), repo còn c
 | `deploy-derp-vpn4.yml` | vpn4 | Sau CI pass trên main | `SSH_HOST_VPN4`, `SSH_USER` |
 | `deploy-relay-vpn5.yml` | vpn5 (204.199.161.89) | **Thủ công** (`workflow_dispatch`) | `SSH_HOST_VPN5`, `SSH_USER_VPN5` |
 
-### vpn5 — Custom Go relay (deploy-relay-vpn5.yml)
+#### vpn5 — Custom Go relay (deploy-relay-vpn5.yml) — RETIRED 2026-07-03
+
+> vpn5-replay (region 1002/1004) đã bị **retired 2026-07-03** và xoá khỏi DB — dồn tải sang vpn4:443. Nội dung dưới đây chỉ còn giá trị lịch sử.
 
 vpn5 dùng relay Go tùy chỉnh (`relay-vpn5/`) thay vì binary `derper` tiêu chuẩn. Workflow **chỉ chạy thủ công** vì:
 
@@ -219,11 +240,11 @@ vpn5 dùng relay Go tùy chỉnh (`relay-vpn5/`) thay vì binary `derper` tiêu 
 - Lần đầu deploy gây ~3s downtime Traefik (chuyển sang `directory` mode)
 
 ```powershell
-# Trigger thủ công sau khi CI xanh
+# Trigger thủ công sau khi CI xanh (LỊCH SỬ — workflow này đã ngừng dùng)
 gh workflow run deploy-relay-vpn5.yml --repo vanbienperu3107/deployHeadscale
 gh run watch --repo vanbienperu3107/deployHeadscale
 ```
 
-**Lưu ý deploy key cho vpn5:** user SSH là `userhoang` (trong docker group, không cần sudo cho docker). Deploy key (`C:\Users\Hoanglong\keys\deploy_key.pub`) phải được thêm thủ công vào `~/.ssh/authorized_keys` của `userhoang` trước lần deploy đầu tiên.
+**Lưu ý deploy key cho vpn5 (lịch sử):** user SSH là `userhoang` (trong docker group, không cần sudo cho docker). Deploy key (`C:\Users\Hoanglong\keys\deploy_key.pub`) phải được thêm thủ công vào `~/.ssh/authorized_keys` của `userhoang` trước lần deploy đầu tiên.
 
-Chi tiết đầy đủ: [DEPLOY-DERP-EXISTING-DOCKER.md — Kịch bản C](DEPLOY-DERP-EXISTING-DOCKER.md#kịch-bản-c--custom-go-relay-vpn5).
+Chi tiết đầy đủ (lịch sử): [DEPLOY-DERP-EXISTING-DOCKER.md — Kịch bản C](DEPLOY-DERP-EXISTING-DOCKER.md#kịch-bản-c--custom-go-relay-vpn5).

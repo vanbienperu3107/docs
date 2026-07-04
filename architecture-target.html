@@ -119,6 +119,7 @@ tr:hover td{background:#1a1a1d}
 <div class="header">
   <h1>Target Architecture — Module Separation</h1>
   <p>Kiến trúc đích sau khi tách các module độc lập · 2026-06-21</p>
+  <p style="color:var(--yellow);margin-top:6px;font-size:.85rem">⚠️ Ghi chú 2026-07-04: nhiều mục dưới đây đã thành hiện thực trong repo TailscaleRemote — DERP embedded (region 999) đã tắt chủ động, CI relay deploy đã chuyển sang discover-from-DB, vpn5-replay đã retired (gộp vào vpn4:443). Xem chú thích tại các mục liên quan.</p>
 </div>
 
 <!-- ═══════════════════════════════════════════
@@ -226,9 +227,9 @@ tr:hover td{background:#1a1a1d}
 
       <div class="mod m-red">
         <div class="mod-title"><span class="mod-icon">📡</span> DERP Relay / vpn2</div>
-        <div class="mod-sub">Embedded relay trong DERP-Controller. Region 999. Tự thêm vào DERPMap.</div>
-        <span class="mod-tag tag-mod">embedded</span>
-        <div class="mod-ports">:443 :3478/udp — 165.22.12.169</div>
+        <div class="mod-sub">Container <code>derp-relay</code> độc lập trên vpn2 (KHÔNG embedded trong DERP-Controller nữa — region 999 embedded đã tắt chủ động từ 2026-07-04, <code>derp.server.enabled: false</code>).</div>
+        <span class="mod-tag tag-ext">standalone (region 999 embedded: disabled)</span>
+        <div class="mod-ports">:443 :3479/udp — 165.22.12.169</div>
       </div>
 
       <div class="mod m-red">
@@ -300,7 +301,7 @@ tr:hover td{background:#1a1a1d}
 
       <div class="mod m-blue">
         <div class="mod-title"><span class="mod-icon">⚙️</span> CI/CD Pipeline</div>
-        <div class="mod-sub">GitHub Actions. Build image → push GHCR → SSH deploy vpn2. Smoke gate: reporter báo cáo trong 200s. Test: pytest, Go build/vet.</div>
+        <div class="mod-sub">GitHub Actions. Build image → push GHCR → SSH deploy vpn2. Smoke gate: reporter báo cáo trong 200s. Test: pytest, Go build/vet. <strong>Relay node deploy (2026-07-04):</strong> job "discover" đọc <code>/derpmap.json</code> dựng matrix từ DB, job "deploy-relay" tự SSH tới từng node qua secret <code>VPN{N}_HOST/_USER/_SSH_KEY</code> — không hardcode vpn3/vpn4/vpn6, không còn workflow riêng từng node.</div>
         <span class="mod-tag tag-ext">GitHub Actions</span>
       </div>
 
@@ -343,7 +344,7 @@ tr:hover td{background:#1a1a1d}
     <div class="fbox fb-yellow">Client Mod</div>
     <span class="arr">←</span><span class="arr-lbl">DERPMap push (long poll map update)</span><span class="arr">←</span>
     <div class="fbox fb-green">DERP-Controller</div>
-    <div class="flow-note" style="display:inline;margin-left:8px">merged: region 999 (embedded vpn2) + 1000/1001/1003 từ Api-center</div>
+    <div class="flow-note" style="display:inline;margin-left:8px">danh sách region động, đọc từ Api-center (999 embedded đang tắt chủ động; ví dụ hiện có 1000/1001/1003 — vpn5/1002/1004 đã retired 2026-07-03)</div>
   </div>
 
   <div style="height:1px;background:var(--border);margin:20px 0"></div>

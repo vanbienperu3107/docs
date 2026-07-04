@@ -13,7 +13,7 @@ Vì workflow Deploy **tự bootstrap** (tự cài git/docker + clone repo), trê
 - [ ] B1. Chuẩn bị VPS mới `165.22.12.169` (mở port, SSH vào được)
 - [ ] B2. Nạp deploy public key vào VPS mới
 - [ ] B3. Đổi GitHub Secret `SSH_HOST` → `165.22.12.169`
-- [ ] B4. Sửa `config/config.yaml`: DERP `ipv4` → `165.22.12.169`
+- [ ] B4. Sửa `config/config.yaml`: DERP `ipv4` → `165.22.12.169` (chỉ áp dụng nếu DERP embedded đang bật — mặc định hiện tại là tắt, xem ghi chú Bước 4)
 - [ ] B5. Trỏ DNS `vpn2.hangocthanh.io.vn` → `165.22.12.169`
 - [ ] B6. Commit + push → CI/CD tự deploy
 - [ ] B7. Kiểm tra service lên (`/health`, cert, API)
@@ -90,14 +90,16 @@ Kiểm tra: `gh secret list --repo vanbienperu3107/deployHeadscale` → vẫn đ
 
 ## Bước 4 — Sửa config trỏ IP mới
 
-Chỉ **1 chỗ bắt buộc** (vì giữ domain): IP của DERP trong [`config/config.yaml`](../config/config.yaml).
+> ℹ️ **Cập nhật 2026-07-04:** DERP embedded (region 999, "controller") hiện đã **tắt chủ động** trong `config/config.yaml` (`derp.server.enabled: false`) — vpn2 relay traffic qua container `derp-relay` độc lập, không qua headscale embedded nữa, và **toàn bộ danh sách relay region** (vpn2/3/4/6...) được headscale đọc **động** từ DB `derp_servers` qua `derp.urls` → `GET /derpmap.json` (do `api-center`/`derp-backend` phục vụ, `auto_update_enabled: true`, mỗi ~10s) — không còn `config/derp.yaml` tĩnh. Vì vậy bước đổi `ipv4` dưới đây **chỉ thật sự bắt buộc nếu bạn bật lại DERP embedded** (`derp.server.enabled: true`); các relay node độc lập (vpn3/vpn4/vpn6...) có domain/IP riêng, **không phụ thuộc** IP của vpn2.
+
+Nếu vẫn dùng DERP embedded (hoặc muốn giữ giá trị đúng phòng khi bật lại), sửa IP trong [`config/config.yaml`](../config/config.yaml):
 
 ```yaml
-# config/config.yaml  (mục derp.server)
+# config/config.yaml  (mục derp.server — chỉ có tác dụng khi enabled: true)
     ipv4: 165.22.12.169    # ← đổi từ 138.68.58.101 sang IP server mới
 ```
 
-> DERP embedded quảng bá IP này cho client làm relay. Quên đổi → relay trỏ về server cũ, P2P fallback hỏng. `server_url`, `base_domain`, `Caddyfile`, `docker-compose.yml` **không đổi** vì giữ nguyên domain.
+> DERP embedded (khi bật) quảng bá IP này cho client làm relay. Quên đổi → relay trỏ về server cũ, P2P fallback hỏng. `server_url`, `base_domain`, `Caddyfile`, `docker-compose.yml` **không đổi** vì giữ nguyên domain. Relay node độc lập (vpn3/vpn4/vpn6/vpn5-cũ) đăng ký/xoá qua Dashboard DERP UI hoặc API, không sửa file này — xem [CICD.md — Workflow bổ sung DERP relay nodes](CICD.md#workflow-bổ-sung--derp-relay-nodes) để biết CI tự "discover" node deploy target từ DB như thế nào.
 
 ---
 
