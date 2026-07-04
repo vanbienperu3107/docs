@@ -12,6 +12,23 @@ Tài liệu này dành cho trường hợp server đích **đã cài sẵn Docke
 > **Tại sao không dùng custom port 4443?** Nếu có bất kỳ client nào chỉ được phép dùng port 80 và 443 (hạn chế firewall doanh nghiệp, ITOPS, v.v.), custom port sẽ bị block hoàn toàn — client đó không thể relay qua node này. DERP **phải** ở port 443 để đảm bảo mọi client đều kết nối được. Tài liệu này ghi lại kinh nghiệm từ vpn5 (204.199.161.89) — server đã có Pangolin/Traefik/sslh chiếm trọn port 80 và 443.
 >
 > **vpn5 dùng Kịch bản C.** Kịch bản A/B vẫn đúng cho node dùng binary `derper` tiêu chuẩn. Xem [Kịch bản C](#kịch-bản-c--custom-go-relay-vpn5) cho hướng dẫn triển khai relay-vpn5 thực tế.
+>
+> **Cập nhật 2026-07-04 — đọc trước khi làm theo tài liệu này:**
+>
+> 1. **vpn5 đã bị RETIRE ngày 2026-07-03 và bị xóa hẳn khỏi DB** (hợp nhất vào vpn4:443). Toàn bộ ví dụ
+>    vpn5/Kịch bản C dưới đây giờ chỉ còn giá trị **tham khảo kiến trúc** (pattern route qua reverse proxy
+>    sẵn có khi port 80/443 bị chiếm) — không còn server vpn5 nào đang chạy.
+> 2. **Không còn file `config/derp.yaml`** — đã xóa khỏi repo. DERPMap có **nguồn duy nhất là DB**
+>    (`derp_servers` trên Neon), phục vụ qua `GET /derpmap.json` (api-center/derp-backend), headscale tự
+>    poll (~10s, `auto_update_enabled: true`, `derp.paths: []`). Thêm/sửa/xóa region làm qua **Dashboard
+>    DERP UI hoặc API** (`PATCH`/`POST`/`DELETE /api/derp/...`) — mọi bước "sửa `config/derp.yaml`" trong
+>    tài liệu này (Bước 6, mục Server migration) đã **superseded**, xem
+>    [`derp-management.md`](derp-management.md).
+> 3. **CI/CD deploy relay không còn hardcode từng node** (kiểu `deploy-derp-vpn5.yml` bên dưới). Pattern
+>    hiện hành là workflow `module-derp-relay` (repo TailscaleRemote): job `discover` đọc `/derpmap.json`
+>    rồi dựng `matrix` từ danh sách node trong DB, job `deploy-relay` deploy từng node theo matrix, tự tra
+>    SSH creds qua secrets `VPN{N}_HOST`/`VPN{N}_USER`/`VPN{N}_SSH_KEY`. Thêm node mới = thêm vào DB qua
+>    Dashboard + khai 3 secret tương ứng — không cần viết workflow riêng như hướng dẫn Bước 5 dưới đây.
 
 ---
 
@@ -328,12 +345,21 @@ jobs:
 
 ---
 
-### Bước 6 — Cập nhật DERP map trong headscale
+### Bước 6 — Cập nhật DERP map (cách hiện hành: qua Dashboard/API, KHÔNG sửa file)
 
-Sửa `config/derp.yaml`, thêm region mới. Lần này dùng `derpport: 443` (chuẩn):
+> **Cập nhật 2026-07-04:** `config/derp.yaml` đã bị xóa khỏi repo — cách làm "sửa YAML rồi push" mô tả
+> bên dưới **không còn áp dụng được**. Đây là bản giữ lại cho mục đích lịch sử/tham khảo.
+
+Cách hiện hành: mở Dashboard DERP UI (hoặc gọi thẳng API `POST /api/derp/...` — xem
+[`derp-management.md`](derp-management.md)) để thêm region mới, dùng `derpport: 443` (chuẩn) như ví dụ
+dưới. Thao tác này ghi thẳng vào bảng `derp_servers` (Neon) — `GET /derpmap.json` phản ánh ngay,
+headscale tự poll lại (~10s, `auto_update_enabled: true`) và đẩy map mới xuống client, **không cần push
+git, không cần reload/restart headscale**.
+
+**Cách làm cũ (lịch sử, trước 2026-07-04 — sửa trực tiếp `config/derp.yaml`, file này đã bị xóa):**
 
 ```yaml
-# config/derp.yaml — thêm vào cuối
+# config/derp.yaml — thêm vào cuối (FILE NÀY ĐÃ BỊ XÓA, chỉ còn giá trị tham khảo)
   1002:
     regionid: 1002
     regioncode: "vpn5-us"
@@ -365,10 +391,16 @@ Push thay đổi lên main → workflow `deploy.yml` (vpn2/headscale) tự chạ
 
 ```powershell
 cd C:\Users\Hoanglong\deployHeadscale
-git add derp-vpn5/ .github/workflows/deploy-derp-vpn5.yml config/derp.yaml
+git add derp-vpn5/ .github/workflows/deploy-derp-vpn5.yml
 git commit -m "feat: add vpn5 DERP node via Traefik (port 443, pangolin_network)"
 git push origin main
 ```
+
+> Ví dụ trên giữ nguyên bối cảnh lịch sử của vpn5 (đã retire) nên không còn `config/derp.yaml` trong
+> danh sách file add — file đó đã bị xóa. Với node mới hôm nay, chỉ cần add thư mục deploy + workflow
+> (nếu tự viết riêng theo mẫu cũ) hoặc không cần add gì thêm nếu dùng workflow `module-derp-relay` dùng
+> chung (xem callout đầu trang) — thêm node vào DB qua Dashboard là đủ để job `discover`/`deploy-relay`
+> tự nhận diện ở lần chạy tiếp theo.
 
 Theo dõi:
 
@@ -376,11 +408,12 @@ Theo dõi:
 gh run watch --repo vanbienperu3107/deployHeadscale
 ```
 
-Trình tự đúng:
+Trình tự đúng (lịch sử — pattern hardcode per-node như dưới đã superseded bởi `module-derp-relay`
+discover+matrix, xem callout đầu trang):
 
 1. **CI** → xanh ✅
 2. **Deploy DERP (vpn5)** → SSH vào vpn5 → start `derper-vpn5` → copy Traefik config → (lần đầu) restart `pan-traefik` → Traefik xin cert cho `vpn5.hangocthanh.io.vn` qua Cloudflare (~30–60s) → `/derp/probe` HTTP 200
-3. **Deploy** (vpn2/headscale) → headscale reload derp.yaml → vpn5 xuất hiện trong DERP map
+3. **Thêm region vào DERPMap** → làm qua Dashboard/API (Bước 6) → `/derpmap.json` cập nhật ngay → headscale tự poll (~10s) → vpn5 xuất hiện trong DERP map (không còn bước "headscale reload derp.yaml" thủ công)
 
 Xác nhận DERP hoạt động:
 
@@ -414,6 +447,9 @@ Không cần cấu hình gì thêm — Tailscale tự xử lý fallback.
 
 ## Khắc phục sự cố
 
+> Bảng dưới đây là bảng sự cố lịch sử ghi lại từ đợt triển khai vpn5 (nay đã retire). Dòng liên quan tới
+> `derp.yaml` đã lỗi thời — DERPMap hiện lấy từ DB, không còn file để "deploy lên vpn2/headscale".
+
 | Triệu chứng | Nguyên nhân | Cách sửa |
 |-------------|-------------|----------|
 | `Permission denied (publickey)` khi deploy | Deploy key chưa vào `authorized_keys` của user | Làm lại [Bước 1](#bước-1--thêm-deploy-key-vào-server-mới-1-lần) |
@@ -422,7 +458,7 @@ Không cần cấu hình gì thêm — Tailscale tự xử lý fallback.
 | `/derp/probe` trả 404 | Traefik chưa load `traefik-derp-vpn5.yml` | Kiểm tra file có trong `dynamic/` chưa; xem log Traefik |
 | `/derp/probe` trả 502 | Traefik không reach được `derper-vpn5:8080` | `docker inspect derper-vpn5 \| grep Networks` — phải thấy `pangolin_network` |
 | Cert error / `tls: no certificates` | Cloudflare token sai hoặc Traefik chưa kịp lấy cert | `docker logs pan-traefik \| grep -i acme` |
-| Tailscale không thấy vpn5 trong relay | `derp.yaml` chưa deploy lên vpn2/headscale | Push lại, chờ Deploy (vpn2) chạy xong |
+| Tailscale không thấy node mới trong relay | Node chưa thêm/chưa `enabled` trong DB `derp_servers` | Kiểm tra trên Dashboard DERP UI hoặc `GET /derpmap.json`; bật `enabled` cho node — headscale tự poll lại trong ~10s (không còn khái niệm "deploy derp.yaml") |
 | ITOPS vẫn không connect được | ITOPS firewall cũng block HTTPS đến vpn5? | Test: `curl -v https://vpn5.hangocthanh.io.vn/derp/probe` từ máy ITOPS |
 | Các service Pangolin gián đoạn ngắn lần đầu deploy | `pan-traefik` restart khi đổi sang directory mode | Bình thường — chỉ xảy ra 1 lần, ~3s downtime port 443 |
 
@@ -430,12 +466,17 @@ Không cần cấu hình gì thêm — Tailscale tự xử lý fallback.
 
 ## Lưu ý khi server migration
 
+> **Cập nhật 2026-07-04:** quy trình dưới đây viết cho vpn5 (nay đã retire, xóa khỏi DB). Với node đang
+> hoạt động hôm nay, bước 3 không còn là "đổi `config/derp.yaml`" (file đã xóa) mà là **sửa IP/hostname
+> của node đó trên Dashboard DERP UI (hoặc `PATCH /api/derp/...`)** — DB đổi, `/derpmap.json` đổi theo,
+> headscale tự poll lại, không cần push git hay chờ CI/CD headscale.
+
 Nếu phải chuyển sang server mới (IP đổi):
 
 1. `gh secret set SSH_HOST_VPN5 --body "IP_MOI"`
 2. Thêm deploy key vào server mới (Bước 1)
-3. Đổi `ipv4` trong `config/derp.yaml` + DNS A record
-4. Push → CI/CD tự deploy
+3. ~~Đổi `ipv4` trong `config/derp.yaml`~~ → sửa IP node trên Dashboard DERP UI/API + cập nhật DNS A record
+4. Push → CI/CD tự deploy (phần deploy container relay; phần DERPMap thì đổi ngay trên Dashboard, không phụ thuộc CI/CD này)
 5. Bước đổi Traefik sang `directory` mode sẽ tự chạy lại (vì server mới Pangolin config còn là `filename` mode)
 
 > Chi tiết migration headscale server (vpn2): xem [MIGRATION.md](MIGRATION.md).
@@ -443,6 +484,11 @@ Nếu phải chuyển sang server mới (IP đổi):
 ---
 
 ## Kịch bản C — Custom Go relay (vpn5)
+
+> **RETIRED 2026-07-03:** vpn5 đã bị gỡ bỏ và xóa hẳn khỏi DB (hợp nhất vào vpn4:443). Không còn server
+> vpn5 nào đang chạy. Phần dưới đây giữ lại làm **tài liệu kiến trúc tham khảo** cho pattern "custom Go
+> relay kết hợp TCP:443 (qua reverse proxy) + UDP:41641" — nếu cần dựng lại một node tương tự trong
+> tương lai, đây vẫn là thiết kế đúng, chỉ cần đổi tên/IP/secrets cho node mới.
 
 vpn5 (204.199.161.89) dùng relay tự viết bằng Go thay vì binary `derper` tiêu chuẩn. Relay kết hợp hai kênh:
 

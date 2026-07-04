@@ -1,10 +1,34 @@
 <!-- markdownlint-disable MD032 MD040 MD060 -->
 # Phân tích kiến trúc relay vpn5 — ITOPS (TCP-only)
 
+> ⚠️ **TRẠNG THÁI 2026-07-04 — TÀI LIỆU LỊCH SỬ.** Server vpn5 (204.199.161.89)
+> mô tả trong tài liệu này đã mất domain từ đợt cutover sang `derper2`/vpn4-v2
+> (region 1002/1004, "vpn5-replay") ngày 2026-07-02→03, và bản thân
+> `vpn5-replay` cũng đã **RETIRE ngày 2026-07-03**: derper2 nghe port 8443,
+> itop proxy chỉ cho phép `CONNECT :443` nên client sau proxy này không bao
+> giờ tới được → toàn bộ traffic hợp nhất về **vpn4 (region 1001), cổng 443**.
+> `vpn5` đã bị xóa khỏi DB dashboard hoàn toàn.
+>
+> "Quyết định thực tế (2026-06-19)" ở cuối tài liệu — chọn Option 2B (custom
+> Go relay `relay-vpn5/`) — **chưa từng lên production lâu dài**: domain đã
+> cutover sang vpn4 trước khi mở rộng, và stack `relay-vpn5/` hiện nằm im
+> trong repo `deployHeadscale` (không deploy). DERPMap hiện là **DB-driven
+> duy nhất** — bảng `derp_servers` (Neon) → `derp-backend` phục vụ
+> `GET /derpmap.json` → headscale đọc động qua `derp.urls` +
+> `auto_update_enabled` (`config.yaml`); file tĩnh `config/derp.yaml` **đã bị
+> xóa** khỏi repo.
+>
+> Toàn bộ phân tích kỹ thuật bên dưới (DERP TCP-only, TCP Meltdown, Peer
+> Relay, Option 2A/2B/2C) **vẫn đúng về nguyên lý** và được giữ lại làm tài
+> liệu tham khảo/lịch sử — chỉ phần "vpn5 đang chạy" và "quyết định triển
+> khai" không còn phản ánh hạ tầng hiện tại.
+
+---
+
 **Bối cảnh:**
 - ITOPS: corporate client, chỉ TCP port 80/443 outbound, tất cả UDP bị block
 - votam: Tailscale node bình thường, đủ UDP+TCP
-- vpn5 (204.199.161.89): đang chạy Pangolin/sslh/Traefik, full network access
+- vpn5 (204.199.161.89): **[lịch sử]** khi đó đang chạy Pangolin/sslh/Traefik, full network access — server này đã nghỉ hưu, xem banner đầu tài liệu
 - Control plane: Headscale v0.27.1 (self-hosted)
 
 ---
@@ -227,5 +251,11 @@ Lý do bỏ qua Kiểu 1 (standard derper) và đi thẳng vào Option 2B:
 | Deploy key trên server | Cần thêm thủ công (lần đầu) |
 | Port UDP 3478 | Cần mở trên firewall nhà cung cấp |
 | Port UDP 41641 | Cần mở trên firewall nhà cung cấp |
+
+> **Cập nhật 2026-07-04:** Kế hoạch deploy `relay-vpn5/` ở trên không được
+> tiếp tục lâu dài — domain `vpn5.hangocthanh.io.vn` bị cutover sang instance
+> `derper2` trên vpn4 trước khi hoàn thiện, rồi bản thân cutover đó cũng bị
+> retire ngày 2026-07-03 (xem banner đầu tài liệu). `relay-vpn5/` vẫn còn
+> trong repo `deployHeadscale` nhưng ở trạng thái không hoạt động.
 
 Chi tiết deploy: xem [DEPLOY-DERP-EXISTING-DOCKER.md — Kịch bản C](DEPLOY-DERP-EXISTING-DOCKER.md#kịch-bản-c--custom-go-relay-vpn5).

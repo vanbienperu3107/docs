@@ -226,6 +226,15 @@
     <h1>Kiến trúc DERP — Headscale tailnet</h1>
     <p class="lead">Toàn cảnh mạng DERP self-host (5 region) và kế hoạch chuyển <strong>vpn6</strong> từ <em>custom relay (tcp/udp)</em> — vốn không hoạt động như DERP thật (handshake trả <code>426</code>) — sang <strong>derper chuẩn dùng chung cổng 443 qua sslh</strong>. Nhánh <code>vpn6-derper-sslh</code> · <span class="pill ok">CI xanh</span> <span class="pill warn">chưa deploy prod</span> · 2026-06-20.</p>
 
+    <div class="callout warn"><strong>Cập nhật 2026-07-04 (đọc trước khi dùng tài liệu này):</strong> nội dung dưới đây chụp lại kiến trúc tại thời điểm 2026-06-20 và có vài phần đã <strong>lỗi thời</strong>:
+      <ul style="margin:8px 0 0">
+        <li><code>config/derp.yaml</code> nhắc tới trong bài đã bị <strong>xóa hẳn</strong> — DERPMap giờ có <strong>nguồn duy nhất là DB</strong> (bảng <code>derp_servers</code> trên Neon Postgres), api-center/derp-backend phục vụ qua <code>GET /derpmap.json</code> (public, chỉ gồm node <code>enabled &amp;&amp; !paused &amp;&amp; !embedded</code>). Headscale dùng <code>derp.urls</code> + <code>auto_update_enabled: true</code> (~10s) + <code>derp.paths: []</code>. Thêm/sửa/xóa region làm qua <strong>Dashboard DERP UI hoặc API</strong> (PATCH/POST/DELETE <code>/api/derp/...</code>), không còn sửa YAML, không cần restart headscale. Chi tiết: <a href="derp-management.md"><b>derp-management.md</b></a>.</li>
+        <li><strong>vpn5 (region 1002 «vpn5-us», relay lai) đã bị retire ngày 2026-07-03</strong> và <strong>xóa hẳn khỏi DB</strong> — hợp nhất vào vpn4:443. Mọi chỗ dưới đây coi vpn5 là region đang hoạt động là <strong>thông tin cũ</strong>.</li>
+        <li>Region <strong>999 «controller» (embedded vpn2) chủ đích bị disable</strong> (<code>derp.server.enabled: false</code> trong <code>config.yaml</code>) — failover dựa vào nhiều region DB động, không phải embedded DERP.</li>
+      </ul>
+      Phần mô tả sslh/vpn6 (mục 3–7) vẫn còn giá trị tham khảo về mặt kỹ thuật cutover mạng trên box vpn6, chỉ riêng các đoạn nói tới <code>derp.yaml</code>/reload headscale thủ công là đã superseded.
+    </div>
+
     <!-- ============ SUMMARY ============ -->
     <h2 id="summary">Tóm tắt</h2>
     <ul>
@@ -238,7 +247,7 @@
 
     <!-- ============ 1. TOPOLOGY ============ -->
     <h2 id="topo">1. Toàn cảnh DERP (5 region)</h2>
-    <p>Headscale trên <strong>vpn2</strong> là control plane + DERP nhúng (region 999). Bốn region ngoài (1000–1003) khai trong <code>config/derp.yaml</code>. Client tự đo độ trễ (netcheck/STUN) và chọn region gần nhất; nếu 1 region chết, tự chuyển con khác.</p>
+    <p>Headscale trên <strong>vpn2</strong> là control plane. Region 999 (DERP nhúng) <strong>đã bị disable</strong> theo thiết kế. Các region derper ngoài (1000, 1001, 1003…) <strong>không còn khai trong file <code>config/derp.yaml</code> — file này đã bị xóa</strong>; nguồn duy nhất bây giờ là DB <code>derp_servers</code> (Neon), headscale lấy DERPMap qua <code>GET /derpmap.json</code> (poll ~10s). Client tự đo độ trễ (netcheck/STUN) và chọn region gần nhất; nếu 1 region chết, tự chuyển con khác. <em>(Sơ đồ và bảng dưới giữ nguyên trạng thái tại 2026-06-20 để tham khảo lịch sử; xem callout cập nhật ở đầu trang cho trạng thái hiện hành.)</em></p>
 
     <figure class="diagram">
       <div class="svgwrap">
@@ -257,7 +266,7 @@
         <!-- bus xuống regions -->
         <path class="ln" d="M470,82 L470,118 M115,118 L825,118" marker-start=""/>
         <path class="ln" d="M115,118 L115,150 M352,118 L352,150 M588,118 L588,150 M825,118 L825,150"/>
-        <text class="tm" x="630" y="111" font-size="11">DERP map · config/derp.yaml</text>
+        <text class="tm" x="630" y="111" font-size="11">DERP map · DB /derpmap.json (derp.yaml đã xóa)</text>
 
         <!-- region cards -->
         <rect class="box-ok"   x="18"  y="150" width="195" height="92" rx="11"/>
@@ -270,10 +279,10 @@
         <text class="tm" x="352" y="199" text-anchor="middle" font-size="12">derper chuẩn ✓</text>
         <text class="tm mono" x="352" y="222" text-anchor="middle" font-size="11">149.104.66.174</text>
 
-        <rect class="box-warn" x="491" y="150" width="195" height="92" rx="11"/>
+        <rect class="box-muted" x="491" y="150" width="195" height="92" rx="11" opacity="0.6"/>
         <text class="t"  x="588" y="178" text-anchor="middle" font-size="14" font-weight="700">vpn5 · 1002</text>
-        <text class="tm" x="588" y="199" text-anchor="middle" font-size="12">relay lai ⚠ (Pangolin)</text>
-        <text class="tm mono" x="588" y="222" text-anchor="middle" font-size="11">204.199.161.89</text>
+        <text class="tm" x="588" y="199" text-anchor="middle" font-size="12">RETIRED 2026-07-03</text>
+        <text class="tm mono" x="588" y="222" text-anchor="middle" font-size="11">đã xóa khỏi DB</text>
 
         <rect class="box-brand" x="728" y="150" width="195" height="92" rx="11"/>
         <text class="tb" x="825" y="178" text-anchor="middle" font-size="14">vpn6 · 1003 ★</text>
@@ -296,7 +305,7 @@
         <span><i style="background:var(--brand)"></i> vpn6 — đang chuyển sang derper</span>
         <span><i style="background:var(--muted-foreground)"></i> control plane</span>
       </div>
-      <figcaption>Toàn cảnh 5 region. vpn2 phát DERP map xuống client; client tự chọn relay gần nhất. vpn6 (★) là trọng tâm tài liệu này.</figcaption>
+      <figcaption>Toàn cảnh 5 region tại thời điểm 2026-06-20 (lịch sử). vpn2 phát DERP map xuống client; client tự chọn relay gần nhất. vpn6 (★) là trọng tâm tài liệu này. <strong>Cập nhật:</strong> vpn5 đã retire 2026-07-03 và bị xóa khỏi DB; region 999 hiện disabled.</figcaption>
     </figure>
 
     <table>
@@ -305,7 +314,7 @@
         <tr><td>999 «myderp»</td><td>vpn2</td><td>Control plane + DERP nhúng + collector</td><td><span class="pill muted">control</span></td></tr>
         <tr><td>1000 vpn3-vn</td><td>vpn3</td><td>derper chuẩn (derper :443)</td><td><span class="pill ok">OK</span></td></tr>
         <tr><td>1001 vpn4-vn</td><td>vpn4</td><td>derper chuẩn (derper :443)</td><td><span class="pill ok">OK</span></td></tr>
-        <tr><td>1002 vpn5-us</td><td>vpn5</td><td>relay lai — server bận Pangolin/Traefik chiếm 80/443</td><td><span class="pill warn">chưa chạy DERP</span></td></tr>
+        <tr><td>1002 vpn5-us</td><td>vpn5</td><td><s>relay lai — server bận Pangolin/Traefik chiếm 80/443</s> — <strong>RETIRED 2026-07-03, xóa khỏi DB</strong>, hợp nhất vào vpn4:443</td><td><span class="pill muted">retired</span></td></tr>
         <tr><td>1003 vpn6-vn</td><td>vpn6</td><td>relay lai (co-host memory-stack) → <strong>kế hoạch: derper qua sslh</strong></td><td><span class="pill brand">đang chuyển</span></td></tr>
       </tbody>
     </table>
@@ -444,7 +453,7 @@ ss -tln | grep 8444   <span class="tok-com"># derper LISTEN noi bo (chua co cert
 <span class="tok-ok"># HTTP/1.1 101 Switching Protocols + Derp-Public-Key</span></code></pre></figure>
       </li>
       <li><strong>Kiểm memory-stack không vỡ:</strong> <code>curl -I https://claude.hangocthanh.io.vn</code> vẫn 200/302.</li>
-      <li><strong>Headscale:</strong> region 1003 giữ <code>derpport: 443</code>, <code>stunport: 3478</code> → reload headscale để client nhận DERP map mới.</li>
+      <li><strong>Headscale:</strong> region 1003 giữ <code>derpport: 443</code>, <code>stunport: 3478</code> → reload headscale để client nhận DERP map mới. <em>(Cập nhật 2026-07-04: bước này mô tả quy trình cũ khi region còn khai tĩnh. Hiện tại bật/sửa 1 region chỉ cần thao tác trên Dashboard DERP UI/API — DB đổi là <code>/derpmap.json</code> đổi theo, headscale tự poll ~10s, <strong>không cần sửa YAML hay reload thủ công</strong>.)</em></li>
       <li><strong>Xác minh thật:</strong> từ 1 node tailnet chạy <code>tailscale netcheck</code> thấy region 1003 có latency; dashboard <code>/derp</code> thấy <code>vpn6-vn</code> online + đo được.</li>
     </ol>
 
@@ -472,6 +481,7 @@ ss -tln | grep 8444   <span class="tok-com"># derper LISTEN noi bo (chua co cert
       <p><span class="status">✓ CI XANH · CHƯA DEPLOY PROD</span></p>
       <p><strong>derp-architecture</strong> · nhánh <code>vpn6-derper-sslh</code> · cập nhật <strong>2026-06-20</strong> · dự án <em>deployHeadscale</em> (self-host Headscale/Tailscale).</p>
       <p>Trang tĩnh để xem (không phải dashboard live). Màu theo theme <strong>shadcn-admin</strong> (OKLCH, sáng/tối theo hệ điều hành). Số liệu/port lấy từ thực trạng box vpn6: 8443 = Caddy, derper = 8444, sslh hiện dạng CLI cần nâng lên cấu hình SNI.</p>
+      <p><strong>Ghi chú cập nhật 2026-07-04:</strong> <code>config/derp.yaml</code> đã bị xóa khỏi repo — DERPMap chuyển hẳn sang DB-driven (bảng <code>derp_servers</code>/Neon, phục vụ qua <code>/derpmap.json</code>); vpn5-replay (region 1002) đã retire và bị xóa khỏi DB. Xem <a href="derp-management.md">derp-management.md</a> để biết kiến trúc DERPMap hiện hành.</p>
     </footer>
   </main>
 </div>

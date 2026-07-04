@@ -83,6 +83,7 @@
   <h1>Kiến trúc hệ thống VPN tự host</h1>
   <p class="subtitle">Module map đầy đủ — thành phần, vai trò, luồng dữ liệu &amp; phụ thuộc</p>
   <p class="subtitle" style="margin-top:4px;color:#52525b">Cập nhật: 2026-06-21 · Branch: docs/derp-pure</p>
+  <p class="subtitle" style="margin-top:4px;color:var(--yellow)">⚠️ Ghi chú 2026-07-04: DERP embedded (region 999) đã tắt chủ động, vpn5-replay đã retired, CI relay deploy đổi sang discover-from-DB — xem phần "DERP Relay Servers" và "Luồng dữ liệu chính" bên dưới.</p>
 </div>
 
 <!-- ===== REPO MODULES ===== -->
@@ -227,13 +228,13 @@
   <div class="section-title">DERP Relay Servers (VPS relay)</div>
   <div class="grid">
     <div class="card card-blue">
-      <span class="tag tag-service">🌐 DERP Embedded</span>
-      <h2>vpn2 — Region 999</h2>
-      <p class="desc">DERP relay nhúng trong headscale. Tự động thêm vào DERPMap.</p>
+      <span class="tag tag-service">🚫 DERP Embedded (đã tắt)</span>
+      <h2>vpn2 — Region 999 "controller"</h2>
+      <p class="desc">DERP relay nhúng trong headscale. <strong>Tắt chủ động từ 2026-07-04</strong> (<code>derp.server.enabled: false</code>) — vpn2 relay traffic qua container <code>derp-relay</code> riêng thay vì embedded. Failover dựa vào các region động khác trong DB, không có single point tại region 999.</p>
       <div class="props">
         <div class="prop"><span class="prop-key">IP</span><span class="prop-val">165.22.12.169 (vpn2.hangocthanh.io.vn)</span></div>
-        <div class="prop"><span class="prop-key">Port</span><span class="prop-val">443/TCP (DERP) + 3478/UDP (STUN)</span></div>
-        <div class="prop"><span class="prop-key">Cấu hình</span><span class="prop-val">config.yaml: derp.server.enabled=true</span></div>
+        <div class="prop"><span class="prop-key">Port</span><span class="prop-val">443/TCP (DERP, qua container derp-relay riêng) + 3478/UDP (STUN control plane)</span></div>
+        <div class="prop"><span class="prop-key">Cấu hình</span><span class="prop-val">config.yaml: derp.server.enabled=false (disabled by design)</span></div>
       </div>
     </div>
     <div class="card card-green">
@@ -266,16 +267,18 @@
         <div class="prop"><span class="prop-key">Quản lý</span><span class="prop-val">DB derpServers</span></div>
       </div>
     </div>
-    <div class="card card-orange">
-      <span class="tag tag-service">🌐 DERP Relay</span>
-      <h2>vpn5 — Region 1002</h2>
-      <p class="desc">WIP — relay-vpn5 dạng Go binary. Chưa đưa vào gate smoke test.</p>
+    <div class="card card-orange" style="opacity:0.6">
+      <span class="tag tag-service">⛔ RETIRED 2026-07-03</span>
+      <h2>vpn5 — Region 1002/1004 (lịch sử)</h2>
+      <p class="desc"><strong>Đã retired 2026-07-03</strong> — relay-vpn5 (Go binary custom, còn gọi "vpn5-replay") bị xoá khỏi DB <code>derp_servers</code>, tải dồn sang vpn4:443. Giữ mục này chỉ để tham khảo lịch sử.</p>
       <div class="props">
-        <div class="prop"><span class="prop-key">Status</span><span class="prop-val">Work in progress</span></div>
-        <div class="prop"><span class="prop-key">Deploy</span><span class="prop-val">deployHeadscale/relay-vpn5/</span></div>
+        <div class="prop"><span class="prop-key">Status</span><span class="prop-val">Retired — không còn deploy</span></div>
+        <div class="prop"><span class="prop-key">Deploy (cũ)</span><span class="prop-val">deployHeadscale/relay-vpn5/</span></div>
+        <div class="prop"><span class="prop-key">Thay thế bằng</span><span class="prop-val">vpn4 — Region 1001 (consolidated, :443)</span></div>
       </div>
     </div>
   </div>
+  <p class="desc" style="margin-top:12px">Danh sách region ở trên là các node từng được ghi nhận; danh sách <strong>chính xác, hiện hành</strong> luôn lấy trực tiếp từ <code>GET /derpmap.json</code> (nguồn = bảng <code>derp_servers</code>) — không hardcode trong tài liệu này. Thêm/xoá node relay chỉ cần sửa DB qua Dashboard/API, không sửa file cấu hình nào.</p>
 </div>
 
 <!-- ===== LUỒNG DỮ LIỆU ===== -->
@@ -302,8 +305,29 @@
       <div class="flow-box fb-yellow">Tailscale client</div>
       <span class="arrow">←</span><span class="arrow-label">DERPMap push (long poll)</span><span class="arrow">←</span>
       <div class="flow-box fb-gray">headscale</div>
-      <span class="arrow-label" style="margin-left:8px">merged: region 999+1000+1001+1003</span>
+      <span class="arrow-label" style="margin-left:8px">danh sách region = động, đọc từ DB (999 embedded đang tắt; ví dụ hiện có 1000/1001/1003)</span>
     </div>
+
+    <div style="height:20px;border-top:1px solid var(--border);margin:20px 0"></div>
+
+    <h3 style="margin-bottom:16px;color:var(--muted)">1b. CI deploy relay node — discover-from-DB (2026-07-04)</h3>
+    <div class="flow-row">
+      <div class="flow-box fb-gray">GitHub Actions<br><small>module-derp-relay.yml (repo TailscaleRemote)</small></div>
+      <span class="arrow">→</span><span class="arrow-label">GET https://vpn2.hangocthanh.io.vn/derpmap.json (public)</span><span class="arrow">→</span>
+      <div class="flow-box fb-cyan">derp-backend<br><small>build từ derp_servers</small></div>
+    </div>
+    <div class="flow-row">
+      <div class="flow-box fb-gray">job discover</div>
+      <span class="arrow">→</span><span class="arrow-label">build matrix {name, hostname, num}</span><span class="arrow">→</span>
+      <div class="flow-box fb-purple">job deploy-relay<br><small>matrix, mỗi node song song</small></div>
+      <span class="arrow">→</span><span class="arrow-label">SSH bằng secret VPN{num}_HOST/_USER/_SSH_KEY</span><span class="arrow">→</span>
+      <div class="flow-box fb-green">relay node</div>
+    </div>
+    <div class="flow-row">
+      <div class="flow-box fb-red">job deploy-vpn2</div>
+      <span class="arrow-label" style="margin-left:8px">tách riêng luôn luôn chạy — vpn2 là node control/embedded, không nằm trong derp_servers/derpmap.json</span>
+    </div>
+    <p class="desc" style="margin-top:4px">Không còn workflow riêng cho từng vpn3/vpn4/vpn5/vpn6. Thêm relay node mới = thêm vào DB + khai 3 secret <code>VPN{N}_*</code>, không sửa file workflow. Chi tiết: <a href="https://github.com/vanbienperu3107/TailscaleRemote/blob/main/docs/deploy/relay-nodes.md" style="color:var(--cyan)">TailscaleRemote/docs/deploy/relay-nodes.md</a>.</p>
 
     <div style="height:20px;border-top:1px solid var(--border);margin:20px 0"></div>
 
@@ -387,7 +411,7 @@
     </tr>
     <tr>
       <td><code>users, sessions</code></td>
-      <td>Auth người dùng dashboard (Google OAuth)</td>
+      <td>Auth người dùng dashboard — <strong>chỉ Google OAuth</strong> (server tạo session cookie httpOnly; FE gọi <code>GET /auth/me</code> để check đăng nhập; gate theo allowlist email). Không có login email/mật khẩu, không lưu access token phía client.</td>
       <td><code>email, name, sessionToken</code></td>
     </tr>
   </table>

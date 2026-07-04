@@ -1,7 +1,21 @@
 <!-- markdownlint-disable MD060 -->
 # Sequence diagram — ITOPS kết nối qua vpn5 DERP
 
-ITOPS chỉ dùng được TCP 80/443. Sơ đồ dưới mô tả toàn bộ luồng từ lúc Tailscale khởi động trên ITOPS đến khi traffic được relay qua vpn5.
+> ⚠️ **TRẠNG THÁI 2026-07-04 — TÀI LIỆU LỊCH SỬ.** Region vpn5 mô tả trong
+> sequence diagram này (sslh → Traefik → `derper-vpn5` trên 204.199.161.89)
+> đã ngừng hoạt động: domain `vpn5.hangocthanh.io.vn` cutover sang instance
+> `derper2` trên vpn4 (region 1002/1004, "vpn5-replay") ngày 2026-07-02→03,
+> rồi chính `vpn5-replay` cũng **RETIRE ngày 2026-07-03** (derper2 nghe port
+> 8443, itop proxy chỉ `CONNECT :443` nên client ITOPS không bao giờ tới
+> được). Toàn bộ traffic ITOPS hiện đi qua **vpn4 (region 1001), cổng 443**,
+> và `vpn5` đã bị xóa khỏi DB dashboard.
+>
+> Cơ chế TCP-only / DERP relay qua sslh→Traefik→derper mô tả bên dưới **vẫn
+> đúng về nguyên lý** cho bất kỳ region DERP nào đứng sau reverse proxy tương
+> tự — chỉ khác hostname/region ID cụ thể. Giữ lại làm tài liệu tham khảo
+> kiến trúc.
+
+ITOPS chỉ dùng được TCP 80/443. Sơ đồ dưới mô tả toàn bộ luồng từ lúc Tailscale khởi động trên ITOPS đến khi traffic được relay qua vpn5 (lịch sử — xem trạng thái hiện tại ở banner trên).
 
 ---
 
